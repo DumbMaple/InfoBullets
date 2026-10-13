@@ -1,0 +1,13 @@
+{
+  "name": "infobullets",
+  "version": "1.0.0",
+  "description": "InfoBullets - Modern News Aggregator Portal",
+  "scripts": {
+    "client": "npm --prefix client run dev",
+    "server": "npm --prefix server run dev",
+    "client:build": "npm --prefix client run build"
+  },
+  "keywords": ["news", "aggregator", "react", "express", "mongodb"],
+  "author": "Priya Sain",
+  "license": "ISC"
+}
