@@ -1,13 +1,14 @@
-import React from 'react';
-import { Bookmark, ExternalLink, Clock, Share2 } from 'lucide-react';
-import { useNews } from '../../context/NewsContext';
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { motion } from 'motion/react';
+import { Clock, ArrowRight } from 'lucide-react';
+import { CategoryPlaceholder } from './CategoryPlaceholder';
 
-export const NewsCard = ({ article, index }) => {
-  const { setActiveArticle, isArticleSaved, toggleBookmark } = useNews();
+export const NewsCard = ({ article, index = 0 }) => {
+  const navigate = useNavigate();
+  const [imageError, setImageError] = useState(false);
 
   if (!article) return null;
-
-  const isSaved = isArticleSaved(article.id);
 
   const formatRelativeTime = (isoString) => {
     try {
@@ -18,116 +19,108 @@ export const NewsCard = ({ article, index }) => {
         return `${Math.max(1, diffMins)}m ago`;
       }
       if (diffHrs < 24) return `${diffHrs}h ago`;
-      return `${Math.floor(diffHrs / 24)}d ago`;
+      const diffDays = Math.floor(diffHrs / 24);
+      return `${diffDays}d ago`;
     } catch {
       return 'Recent';
     }
   };
 
-  const handleShare = (e) => {
-    e.stopPropagation();
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(article.url);
-    }
+  const handleClick = () => {
+    navigate(`/article/${article.id}`);
   };
 
+  const hasValidImage = article.imageUrl && !imageError;
+
   return (
-    <article
-      className="news-card glass-panel"
+    <motion.article
+      className="news-card editorial-card"
       id={`news-card-${article.id}`}
-      onClick={() => setActiveArticle(article)}
+      onClick={handleClick}
       tabIndex={0}
       role="button"
+      aria-label={`Read dispatch: ${article.title}`}
+      initial={{ opacity: 0, y: 16 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: '-20px' }}
+      transition={{ 
+        duration: 0.38, 
+        delay: Math.min((index % 8) * 0.05, 0.3),
+        ease: [0.16, 1, 0.3, 1]
+      }}
+      whileHover={{ y: -3 }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleClick();
+        }
+      }}
     >
-      {/* Thumbnail Banner */}
+      {/* 1. Large Article Image with consistent aspect ratio */}
       <div className="card-media-wrapper">
-        <img
-          src={article.imageUrl}
-          alt={article.title}
-          className="card-image"
-          loading="lazy"
-          onError={(e) => {
-            e.target.src = 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=800&q=80';
-          }}
-        />
-        <div className="card-badge-row">
-          <span className={`category-badge ${article.category || 'general'}`}>
-            {article.category || 'General'}
-          </span>
-        </div>
+        {hasValidImage ? (
+          <img
+            src={article.imageUrl}
+            alt={article.title}
+            className="card-image"
+            loading="lazy"
+            onError={() => setImageError(true)}
+          />
+        ) : (
+          <CategoryPlaceholder
+            category={article.category}
+            title={article.title}
+            size="card"
+          />
+        )}
+        {article.locationTag && (
+          <div className="card-location-badge">
+            <span>{article.locationTag}</span>
+          </div>
+        )}
       </div>
 
-      {/* Content Body */}
       <div className="card-body">
-        {/* Source & Date Meta */}
-        <div className="card-meta">
-          <div className="source-tag">
-            {article.source?.iconUrl && (
-              <img
-                src={article.source.iconUrl}
-                alt=""
-                className="source-fav"
-                onError={(e) => (e.target.style.display = 'none')}
-              />
-            )}
-            <span className="source-label">{article.source?.name || 'Wire Service'}</span>
+        {/* 2. Small Category and Publication Timestamp */}
+        <div className="card-meta-strip">
+          <span className={`card-category-tag ${article.category || 'general'}`}>
+            {article.category ? article.category.toUpperCase() : 'GENERAL'}
+          </span>
+          <span className="card-meta-divider">&bull;</span>
+          <div className="card-time-wrap">
+            <Clock size={11} className="card-time-icon" aria-hidden="true" />
+            <span className="card-time-text">{formatRelativeTime(article.publishedAt)}</span>
           </div>
-          <div className="card-timestamp">
-            <Clock size={12} />
-            <span>{formatRelativeTime(article.publishedAt)}</span>
-          </div>
+          {article.source?.name && (
+            <>
+              <span className="card-meta-divider">&bull;</span>
+              <span className="card-source-name">{article.source.name}</span>
+            </>
+          )}
         </div>
 
-        {/* Headline */}
-        <h2 className="card-title">{article.title}</h2>
+        {/* 3. Article Headline */}
+        <h3 className="card-title" title={article.title}>
+          {article.title}
+        </h3>
 
-        {/* Snippet */}
-        <p className="card-description">
-          {article.description || article.contentSnippet}
+        {/* 4. Exactly the first two lines of available article introduction */}
+        <p className="card-intro-two-lines">
+          {article.description || 
+           article.contentSnippet || 
+           'Click to view complete editorial brief, factual context, and canonical sources.'}
         </p>
 
-        {/* Footer Actions */}
-        <div className="card-footer">
-          <span className="read-more-link">
-            Read story &rarr;
+        {/* 5. Subtle Read Full Story interaction */}
+        <div className="card-footer-action">
+          <span className="card-read-story-link">
+            <span>Read Full Story</span>
+            <ArrowRight size={13} className="card-read-arrow" aria-hidden="true" />
           </span>
-
-          <div className="card-action-buttons">
-            <button
-              className={`icon-action-btn ${isSaved ? 'active' : ''}`}
-              id={`card-bookmark-btn-${article.id}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                toggleBookmark(article);
-              }}
-              title={isSaved ? 'Remove Bookmark' : 'Save Story'}
-            >
-              <Bookmark size={16} fill={isSaved ? 'currentColor' : 'none'} />
-            </button>
-
-            <a
-              href={article.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="icon-action-btn"
-              id={`card-external-link-${article.id}`}
-              onClick={(e) => e.stopPropagation()}
-              title="Open original publisher"
-            >
-              <ExternalLink size={15} />
-            </a>
-
-            <button
-              className="icon-action-btn"
-              id={`card-share-btn-${article.id}`}
-              onClick={handleShare}
-              title="Copy URL"
-            >
-              <Share2 size={15} />
-            </button>
-          </div>
         </div>
       </div>
-    </article>
+    </motion.article>
   );
 };
+
+export default NewsCard;

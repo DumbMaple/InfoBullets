@@ -1,11 +1,15 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Bookmark, Trash2, ExternalLink, ArrowLeft, Search } from 'lucide-react';
 import { useNews } from '../../context/NewsContext';
 import { EmptyState } from '../common/EmptyState';
+import { CategoryPlaceholder } from './CategoryPlaceholder';
 
 export const SavedArticlesView = ({ onBackToFeed }) => {
-  const { savedArticles, toggleBookmark, setActiveArticle } = useNews();
+  const navigate = useNavigate();
+  const { savedArticles, toggleBookmark } = useNews();
   const [filterQuery, setFilterQuery] = useState('');
+  const [failedImages, setFailedImages] = useState({});
 
   const filtered = savedArticles.filter((art) => {
     if (!filterQuery) return true;
@@ -17,11 +21,16 @@ export const SavedArticlesView = ({ onBackToFeed }) => {
     );
   });
 
+  const handleImageError = (id) => {
+    setFailedImages((prev) => ({ ...prev, [id]: true }));
+  };
+
   return (
     <div className="saved-view-container" id="saved-articles-view">
-      {/* Header bar */}
+      {/* Header Bar */}
       <div className="saved-header-row">
         <button
+          type="button"
           className="btn-back-to-feed"
           id="saved-back-btn"
           onClick={onBackToFeed}
@@ -32,11 +41,11 @@ export const SavedArticlesView = ({ onBackToFeed }) => {
 
         <div className="saved-title-group">
           <h2 className="saved-main-heading">
-            <Bookmark size={22} className="heading-icon" />
+            <Bookmark size={20} className="heading-icon" />
             <span>Saved Dispatches & Intel</span>
           </h2>
           <span className="saved-count-pill">
-            {savedArticles.length} {savedArticles.length === 1 ? 'Story' : 'Stories'}
+            {savedArticles.length} {savedArticles.length === 1 ? 'Dispatch' : 'Dispatches'}
           </span>
         </div>
 
@@ -50,94 +59,112 @@ export const SavedArticlesView = ({ onBackToFeed }) => {
               value={filterQuery}
               onChange={(e) => setFilterQuery(e.target.value)}
               className="saved-filter-input"
+              aria-label="Filter saved dispatches"
             />
           </div>
         )}
       </div>
 
-      {/* Body */}
+      {/* Grid Content */}
       {savedArticles.length === 0 ? (
-        <EmptyState type="saved" onAction={onBackToFeed} />
+        <EmptyState
+          type="saved"
+          onAction={onBackToFeed}
+        />
       ) : filtered.length === 0 ? (
-        <div className="no-filter-match glass-panel">
-          <p>No saved articles match "{filterQuery}".</p>
+        <div className="saved-no-matches editorial-card">
+          <p>No saved dispatches match "{filterQuery}".</p>
           <button
-            className="btn-editorial-ghost"
+            type="button"
+            className="btn-clear-filter"
             onClick={() => setFilterQuery('')}
           >
-            Clear Filter
+            Clear Search Filter
           </button>
         </div>
       ) : (
         <div className="news-grid-container" id="saved-articles-grid">
-          {filtered.map((article) => (
-            <article
-              key={article.articleId || article.id}
-              className="news-card glass-panel"
-              id={`saved-card-${article.articleId || article.id}`}
-              onClick={() => setActiveArticle(article)}
-              tabIndex={0}
-              role="button"
-            >
-              {article.imageUrl && (
+          {filtered.map((article) => {
+            const articleId = article.articleId || article.id;
+            const hasValidImage = article.imageUrl && !failedImages[articleId];
+
+            return (
+              <article
+                key={articleId}
+                className="news-card editorial-card"
+                id={`saved-card-${articleId}`}
+                onClick={() => navigate(`/article/${articleId}`)}
+                tabIndex={0}
+                role="button"
+              >
                 <div className="card-media-wrapper">
-                  <img
-                    src={article.imageUrl}
-                    alt={article.title}
-                    className="card-image"
-                    loading="lazy"
-                    onError={(e) => {
-                      e.target.src = 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=800&q=80';
-                    }}
-                  />
+                  {hasValidImage ? (
+                    <img
+                      src={article.imageUrl}
+                      alt={article.title}
+                      className="card-image"
+                      loading="lazy"
+                      onError={() => handleImageError(articleId)}
+                    />
+                  ) : (
+                    <CategoryPlaceholder
+                      category={article.category}
+                      title={article.title}
+                      size="card"
+                    />
+                  )}
+
                   <div className="card-badge-row">
                     <span className={`category-badge ${article.category || 'general'}`}>
                       {article.category || 'General'}
                     </span>
                   </div>
                 </div>
-              )}
 
-              <div className="card-body">
-                <div className="card-meta">
-                  <span className="source-label">{article.sourceName || 'Saved Item'}</span>
-                </div>
+                <div className="card-body">
+                  <div className="card-meta">
+                    <span className="source-label">{article.sourceName || 'Saved Dispatch'}</span>
+                  </div>
 
-                <h3 className="card-title">{article.title}</h3>
+                  <h3 className="card-title">{article.title}</h3>
 
-                <p className="card-description">{article.description}</p>
+                  <p className="card-description">{article.description}</p>
 
-                <div className="card-footer">
-                  <span className="read-more-link">Read synopsis &rarr;</span>
+                  <div className="card-footer">
+                    <span className="read-more-link">Read full story &rarr;</span>
 
-                  <div className="card-action-buttons">
-                    <button
-                      className="icon-action-btn delete-btn"
-                      id={`remove-saved-btn-${article.articleId || article.id}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleBookmark(article);
-                      }}
-                      title="Remove from saved"
-                    >
-                      <Trash2 size={15} />
-                    </button>
+                    <div className="card-action-buttons">
+                      <button
+                        type="button"
+                        className="icon-action-btn delete-btn"
+                        id={`remove-saved-btn-${articleId}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleBookmark(article);
+                        }}
+                        title="Remove from saved"
+                        aria-label="Remove bookmark"
+                      >
+                        <Trash2 size={14} />
+                      </button>
 
-                    <a
-                      href={article.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="icon-action-btn"
-                      onClick={(e) => e.stopPropagation()}
-                      title="View original publisher"
-                    >
-                      <ExternalLink size={15} />
-                    </a>
+                      <a
+                        href={article.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="icon-action-btn external-link"
+                        onClick={(e) => e.stopPropagation()}
+                        title="Open canonical source in new tab"
+                        aria-label="Visit original publisher"
+                      >
+                        <ExternalLink size={14} />
+                      </a>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </div>
       )}
     </div>

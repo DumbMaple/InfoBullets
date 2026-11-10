@@ -7,7 +7,18 @@
     "server": "npm --prefix server run dev",
     "client:build": "npm --prefix client run build"
   },
-  "keywords": ["news", "aggregator", "react", "express", "mongodb"],
-  "author": "Priya Sain",
-  "license": "ISC"
+  "keywords": [
+    "news",
+    "aggregator",
+    "react",
+    "express",
+    "mongodb"
+  ],
+  "author": "Maple",
+  "license": "ISC",
+  "dependencies": {
+    "cheerio": "^1.2.0",
+    "google-news-url-decoder": "^1.2.2",
+    "rss-parser": "^3.13.0"
+  }
 }

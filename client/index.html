@@ -2,14 +2,57 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="InfoBullets - Premium Tech Editorial & Real-Time News Portal" />
-    <title>InfoBullets | Modern Editorial & Tech News</title>
-    <!-- Google Fonts: Inter for crisp UI and Plus Jakarta Sans for headings -->
+    <title>InfoBullets | Modern Editorial News & Real-Time Intelligence</title>
+    
+    <!-- SEO & Indexing -->
+    <meta name="description" content="InfoBullets is a curated news aggregator delivering real-time technology, artificial intelligence, regional and global dispatches with ethical publisher attribution and canonical routing." />
+    <meta name="keywords" content="news, technology, AI, artificial intelligence, India, world news, Chhattisgarh, Raipur, sports, entertainment, Live Hindustan, business" />
+    <meta name="author" content="InfoBullets Editorial" />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://infobullets.com/" />
+    
+    <!-- Favicon & PWA Theme -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#112250" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://infobullets.com/" />
+    <meta property="og:site_name" content="InfoBullets" />
+    <meta property="og:title" content="InfoBullets | Modern Editorial News & Real-Time Intelligence" />
+    <meta property="og:description" content="Real-time multi-source news aggregator with royal pastel Midnight Sapphire editorial design, in-app topic following, and canonical publisher routing." />
+    <meta property="og:image" content="https://infobullets.com/og-preview.png" />
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="InfoBullets | Modern Editorial News & Real-Time Intelligence" />
+    <meta name="twitter:description" content="Real-time multi-source news aggregator with royal pastel Midnight Sapphire editorial design and canonical publisher routing." />
+    <meta name="twitter:image" content="https://infobullets.com/og-preview.png" />
+
+    <!-- Google Fonts: Editorial Serif (Playfair Display, Newsreader) and Modern Sans (Plus Jakarta Sans, Inter) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;0,6..72,700;1,6..72,400&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+    <!-- Schema.org NewsMediaOrganization Structured Data -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "NewsMediaOrganization",
+      "name": "InfoBullets",
+      "url": "https://infobullets.com",
+      "logo": "https://infobullets.com/favicon.svg",
+      "description": "Curated editorial news aggregator delivering verified technology, AI, world, and regional dispatches.",
+      "publishingPrinciples": "https://infobullets.com/editorial-principles",
+      "potentialAction": {
+        "@type": "SearchAction",
+        "target": "https://infobullets.com/?q={search_term_string}",
+        "query-input": "required name=search_term_string"
+      }
+    }
+    </script>
   </head>
   <body>
     <div id="root"></div>

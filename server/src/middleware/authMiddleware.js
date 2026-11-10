@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
-import User from '../models/User.js';
 import { getDbStatus } from '../config/db.js';
+import { getSupabaseAdmin } from '../config/supabase.js';
 import { mockStore } from '../utils/mockStore.js';
 
 export const protect = async (req, res, next) => {
@@ -25,7 +25,35 @@ export const protect = async (req, res, next) => {
     let user = null;
 
     if (isConnected) {
-      user = await User.findById(decoded.id).select('-passwordHash');
+      const supabaseAdmin = getSupabaseAdmin();
+      const { data: profile } = await supabaseAdmin
+        .from('profiles')
+        .select('*')
+        .eq('id', decoded.id)
+        .maybeSingle();
+
+      if (profile) {
+        user = {
+          id: profile.id,
+          _id: profile.id,
+          name: profile.name,
+          email: profile.email,
+          preferences: profile.preferences
+        };
+      } else {
+        // Fallback: check auth.users directly
+        const { data: authUserData } = await supabaseAdmin.auth.admin.getUserById(decoded.id);
+        if (authUserData?.user) {
+          const authUser = authUserData.user;
+          user = {
+            id: authUser.id,
+            _id: authUser.id,
+            name: authUser.user_metadata?.name || authUser.email.split('@')[0],
+            email: authUser.email,
+            preferences: { categories: ['all'], readingMode: 'comfortable' }
+          };
+        }
+      }
     } else {
       user = mockStore.findUserById(decoded.id);
     }
@@ -66,7 +94,34 @@ export const optionalAuth = async (req, res, next) => {
 
     let user = null;
     if (isConnected) {
-      user = await User.findById(decoded.id).select('-passwordHash');
+      const supabaseAdmin = getSupabaseAdmin();
+      const { data: profile } = await supabaseAdmin
+        .from('profiles')
+        .select('*')
+        .eq('id', decoded.id)
+        .maybeSingle();
+
+      if (profile) {
+        user = {
+          id: profile.id,
+          _id: profile.id,
+          name: profile.name,
+          email: profile.email,
+          preferences: profile.preferences
+        };
+      } else {
+        const { data: authUserData } = await supabaseAdmin.auth.admin.getUserById(decoded.id);
+        if (authUserData?.user) {
+          const authUser = authUserData.user;
+          user = {
+            id: authUser.id,
+            _id: authUser.id,
+            name: authUser.user_metadata?.name || authUser.email.split('@')[0],
+            email: authUser.email,
+            preferences: { categories: ['all'], readingMode: 'comfortable' }
+          };
+        }
+      }
     } else {
       user = mockStore.findUserById(decoded.id);
     }

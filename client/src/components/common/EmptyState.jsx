@@ -1,12 +1,12 @@
 import React from 'react';
 import { Newspaper, Search, Bookmark, RefreshCw } from 'lucide-react';
 
-export const EmptyState = ({ type = 'search', query = '', onAction }) => {
+export const EmptyState = ({ type = 'search', query = '', onAction, onSelectSuggestion }) => {
   const configs = {
     search: {
       icon: Search,
       title: 'No Matching Dispatches Found',
-      description: `We couldn't locate any recent news articles matching "${query}". Try searching broader keywords or selecting a category.`,
+      description: `We couldn't locate any recent news articles matching "${query}". Try searching broader keywords, correcting spelling, or exploring curated topics.`,
       buttonText: 'Reset Search Filter'
     },
     saved: {
@@ -26,6 +26,17 @@ export const EmptyState = ({ type = 'search', query = '', onAction }) => {
   const config = configs[type] || configs.search;
   const IconComponent = config.icon;
 
+  const searchSuggestions = [
+    'Raipur today',
+    'Chhattisgarh politics',
+    'Raipur education',
+    'Ramayana movie',
+    'Artificial Intelligence',
+    'India news',
+    'Cricket',
+    'Space exploration'
+  ];
+
   return (
     <div className="empty-state-wrapper glass-panel" id="empty-state-container">
       <div className="empty-state-icon-circle">
@@ -33,6 +44,25 @@ export const EmptyState = ({ type = 'search', query = '', onAction }) => {
       </div>
       <h3 className="empty-state-title">{config.title}</h3>
       <p className="empty-state-desc">{config.description}</p>
+
+      {type === 'search' && onSelectSuggestion && (
+        <div className="empty-state-suggestions-group">
+          <p className="suggestions-prompt">Suggested topics to explore:</p>
+          <div className="suggestions-chip-list">
+            {searchSuggestions.map((topic) => (
+              <button
+                key={topic}
+                type="button"
+                className="suggestion-topic-chip"
+                onClick={() => onSelectSuggestion(topic)}
+              >
+                <span>{topic}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {onAction && (
         <button
           className="btn-editorial-primary"

@@ -1,0 +1,11 @@
+# InfoBullets Robots Exclusion File
+# Public news aggregation & verified publisher routing
+
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /settings
+Disallow: /saved
+
+# Sitemap location
+Sitemap: https://infobullets.com/sitemap.xml

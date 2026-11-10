@@ -1,11 +1,9 @@
-import dotenv from 'dotenv';
-dotenv.config();
-
+import 'dotenv/config';
 import app from './app.js';
 import { connectDB } from './config/db.js';
 
-// Initialize MongoDB Atlas connection (falls back to mock store if MONGODB_URI not set)
-connectDB();
+// Initialize Supabase connection (falls back to mock store if credentials not set)
+await connectDB();
 
 const PORT = parseInt(process.env.PORT || '5000', 10);
 const NODE_ENV = process.env.NODE_ENV || 'development';
@@ -33,4 +31,8 @@ process.on('SIGTERM', () => {
 
 process.on('unhandledRejection', (err) => {
   console.error(`Unhandled Rejection Error: ${err.message}`);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error(`Uncaught Exception Error: ${err.message}`);
 });

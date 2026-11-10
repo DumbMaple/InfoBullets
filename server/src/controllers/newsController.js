@@ -1,4 +1,5 @@
 import { getNews, getArticleById, CATEGORIES } from '../services/newsService.js';
+import { parseSearchIntent } from '../services/regionalSearchEngine.js';
 
 export const getFeed = async (req, res, next) => {
   try {
@@ -11,6 +12,10 @@ export const getFeed = async (req, res, next) => {
       limit: Number(limit),
       refresh: refresh === 'true' || refresh === true
     });
+
+    if (q && data && data.meta) {
+      data.meta.intent = parseSearchIntent(String(q));
+    }
 
     res.json({
       success: true,

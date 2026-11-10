@@ -1,26 +1,49 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { 
   Search, 
   Bookmark, 
   User, 
-  LogOut, 
-  Sparkles, 
   X, 
-  Sliders, 
-  Menu 
+  Menu
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useNews } from '../../context/NewsContext';
 
-export const Navbar = ({ onViewSaved, currentView, onOpenPreferences }) => {
-  const { user, isAuthenticated, logout, openAuthModal } = useAuth();
-  const { searchQuery, setSearchQuery, savedArticles, activeCategory } = useNews();
-  const [dropdownOpen, setDropdownOpen] = useState(false);
+export const Navbar = ({ 
+  onViewSaved, 
+  currentView, 
+  onOpenPreferences, 
+  onOpenProfileDrawer 
+}) => {
+  const navigate = useNavigate();
+  const { user, isAuthenticated, openAuthModal } = useAuth();
+  const { searchQuery, setSearchQuery, savedArticles } = useNews();
   const [localQuery, setLocalQuery] = useState(searchQuery);
+
+  // Sync local query if search query is reset globally
+  useEffect(() => {
+    setLocalQuery(searchQuery);
+  }, [searchQuery]);
+
+  // Debounce search input to avoid unnecessary API requests
+  useEffect(() => {
+    if (localQuery.trim() === searchQuery) return;
+
+    const timer = setTimeout(() => {
+      if (localQuery.trim().length >= 2 || localQuery.trim().length === 0) {
+        navigate('/');
+        setSearchQuery(localQuery.trim());
+      }
+    }, 380);
+
+    return () => clearTimeout(timer);
+  }, [localQuery, searchQuery, navigate, setSearchQuery]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
-    setSearchQuery(localQuery);
+    navigate('/');
+    setSearchQuery(localQuery.trim());
   };
 
   const handleClearSearch = () => {
@@ -28,145 +51,143 @@ export const Navbar = ({ onViewSaved, currentView, onOpenPreferences }) => {
     setSearchQuery('');
   };
 
+  const handleBrandClick = () => {
+    navigate('/');
+    onViewSaved(false);
+    setSearchQuery('');
+    setLocalQuery('');
+  };
+
   return (
-    <header className="navbar-header">
+    <header className="navbar-header" id="infobullets-top-header">
       <div className="container navbar-inner">
-        {/* Brand Logo */}
-        <div 
-          className="brand-logo" 
-          id="nav-brand-logo"
-          onClick={() => {
-            onViewSaved(false);
-            setSearchQuery('');
-            setLocalQuery('');
-          }}
-          role="button"
-          tabIndex={0}
-        >
-          <div className="logo-icon-wrapper">
-            <span className="logo-dot blue"></span>
-            <span className="logo-dot indigo"></span>
-            <span className="logo-dot purple"></span>
-          </div>
-          <div className="brand-text-group">
-            <span className="brand-name">Info<span className="brand-highlight">Bullets</span></span>
-            <span className="brand-badge">EDITORIAL</span>
+        {/* Top-Left: Profile Avatar & InfoBullets Brand Logo */}
+        <div className="header-left-group">
+          {/* Profile Avatar Button (Opens Side Drawer) */}
+          <button
+            type="button"
+            id="nav-profile-avatar-btn"
+            className="header-avatar-btn"
+            onClick={onOpenProfileDrawer}
+            title={isAuthenticated ? `Account: ${user?.name}` : 'Open Profile & Navigation Drawer'}
+            aria-label="Open profile and editorial navigation drawer"
+          >
+            <div className="header-avatar-circle">
+              {isAuthenticated ? (
+                user?.name?.charAt(0)?.toUpperCase() || 'U'
+              ) : (
+                <User size={18} />
+              )}
+            </div>
+            <span className="avatar-menu-hint" aria-hidden="true">
+              <Menu size={11} className="avatar-menu-icon" />
+            </span>
+          </button>
+
+          {/* InfoBullets Brand Logo */}
+          <div 
+            className="brand-logo" 
+            id="nav-brand-logo"
+            onClick={handleBrandClick}
+            role="button"
+            tabIndex={0}
+            title="Return to InfoBullets Editorial Home"
+          >
+            <div className="brand-crest-mark">
+              <span className="crest-bar bar-1"></span>
+              <span className="crest-bar bar-2"></span>
+              <span className="crest-bar bar-3"></span>
+            </div>
+            <div className="brand-text-group">
+              <span className="brand-name">
+                Info<span className="brand-highlight">Bullets</span>
+              </span>
+              <span className="brand-badge">EDITORIAL DISPATCH</span>
+            </div>
           </div>
         </div>
 
-        {/* Global Search Bar */}
-        <form className="search-form" onSubmit={handleSearchSubmit} id="nav-search-form">
-          <div className="search-input-wrapper">
-            <Search className="search-icon" size={17} />
-            <input
-              id="global-search-input"
-              type="text"
-              placeholder="Search breaking tech, AI models, markets..."
-              value={localQuery}
-              onChange={(e) => setLocalQuery(e.target.value)}
-              className="search-input"
-            />
-            {localQuery && (
-              <button
-                type="button"
-                id="search-clear-btn"
-                onClick={handleClearSearch}
-                className="search-clear-btn"
-                title="Clear Search"
-              >
-                <X size={15} />
-              </button>
-            )}
-          </div>
-        </form>
+        {/* Center: Prominent & Accessible Search Bar */}
+        <div className="header-center-group">
+          <form 
+            className="search-form" 
+            onSubmit={handleSearchSubmit} 
+            id="nav-search-form"
+            role="search"
+          >
+            <div className="search-input-wrapper">
+              <Search className="search-icon" size={17} aria-hidden="true" />
+              <input
+                id="global-search-input"
+                type="text"
+                placeholder="Search breaking tech, AI models, global markets..."
+                value={localQuery}
+                onChange={(e) => setLocalQuery(e.target.value)}
+                className="search-input"
+                aria-label="Search breaking tech, AI models, global markets"
+              />
+              {localQuery ? (
+                <button
+                  type="button"
+                  id="search-clear-btn"
+                  onClick={handleClearSearch}
+                  className="search-clear-btn"
+                  title="Clear Search"
+                  aria-label="Clear search query"
+                >
+                  <X size={15} />
+                </button>
+              ) : (
+                <kbd className="search-shortcut-hint" title="Press Enter to search">
+                  Enter
+                </kbd>
+              )}
+            </div>
+          </form>
+        </div>
 
-        {/* Actions & Profile */}
+        {/* Top-Right: Saved Stories and Reader Quick Controls */}
         <div className="nav-actions">
-          {/* Live indicator badge */}
-          <div className="live-indicator-pill" title="Real-time news stream active">
-            <span className="live-pulse"></span>
-            <span className="live-text">LIVE WIRE</span>
-          </div>
-
-          {/* Saved Articles Toggle */}
+          {/* Saved Articles Shortcut */}
           <button
             id="nav-saved-btn"
             className={`nav-icon-btn ${currentView === 'saved' ? 'active' : ''}`}
-            onClick={() => onViewSaved(currentView !== 'saved')}
-            title="Saved Articles"
+            onClick={() => {
+              navigate('/');
+              onViewSaved(currentView !== 'saved');
+            }}
+            title="View saved stories"
+            aria-label={`Saved stories (${savedArticles.length})`}
           >
-            <Bookmark size={18} />
+            <Bookmark size={17} />
             <span className="nav-btn-label">Saved</span>
             {savedArticles.length > 0 && (
-              <span className="nav-counter-badge">{savedArticles.length}</span>
+              <span className="nav-counter-badge" id="nav-saved-count">
+                {savedArticles.length}
+              </span>
             )}
           </button>
 
-          {/* User Auth / Profile Dropdown */}
+          {/* User Sign In / Profile Quick Button */}
           {isAuthenticated ? (
-            <div className="profile-dropdown-container">
-              <button
-                id="user-profile-menu-btn"
-                className="user-profile-trigger"
-                onClick={() => setDropdownOpen(!dropdownOpen)}
-              >
-                <div className="avatar-circle">
-                  {user?.name?.charAt(0)?.toUpperCase() || 'U'}
-                </div>
-                <span className="user-name-label">{user?.name?.split(' ')[0]}</span>
-              </button>
-
-              {dropdownOpen && (
-                <div className="dropdown-menu glass-panel">
-                  <div className="dropdown-user-header">
-                    <p className="dropdown-user-name">{user?.name}</p>
-                    <p className="dropdown-user-email">{user?.email}</p>
-                  </div>
-                  <div className="dropdown-divider"></div>
-                  <button
-                    className="dropdown-item"
-                    id="menu-topic-preferences"
-                    onClick={() => {
-                      setDropdownOpen(false);
-                      onOpenPreferences();
-                    }}
-                  >
-                    <Sliders size={16} />
-                    <span>Topic Preferences</span>
-                  </button>
-                  <button
-                    className="dropdown-item"
-                    id="menu-saved-stories"
-                    onClick={() => {
-                      setDropdownOpen(false);
-                      onViewSaved(true);
-                    }}
-                  >
-                    <Bookmark size={16} />
-                    <span>Saved Stories ({savedArticles.length})</span>
-                  </button>
-                  <div className="dropdown-divider"></div>
-                  <button
-                    className="dropdown-item logout"
-                    id="menu-logout-btn"
-                    onClick={() => {
-                      setDropdownOpen(false);
-                      logout();
-                    }}
-                  >
-                    <LogOut size={16} />
-                    <span>Sign Out</span>
-                  </button>
-                </div>
-              )}
-            </div>
+            <button
+              id="nav-auth-user-btn"
+              className="nav-user-pill-btn"
+              onClick={onOpenProfileDrawer}
+              title="Open Account Menu"
+            >
+              <span className="nav-user-firstname">
+                {user?.name?.split(' ')[0]}
+              </span>
+            </button>
           ) : (
             <button
               id="nav-signin-btn"
-              className="btn-primary-glass"
+              className="btn-header-signin"
               onClick={() => openAuthModal('login')}
+              title="Sign in to your InfoBullets account"
             >
-              <User size={16} />
+              <User size={15} />
               <span>Sign In</span>
             </button>
           )}
@@ -175,3 +196,5 @@ export const Navbar = ({ onViewSaved, currentView, onOpenPreferences }) => {
     </header>
   );
 };
+
+export default Navbar;
