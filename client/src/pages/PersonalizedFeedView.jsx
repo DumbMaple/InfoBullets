@@ -288,3 +288,4 @@ export const PersonalizedFeedView = ({ onOpenPreferences, onOpenAuth }) => {
 };
 
 export default PersonalizedFeedView;
+

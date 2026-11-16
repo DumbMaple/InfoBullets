@@ -11,3 +11,4 @@ router.get('/status', getIntelligenceStatus);
 router.post('/chat', optionalAuth, handleIntelligenceChat);
 
 export default router;
+

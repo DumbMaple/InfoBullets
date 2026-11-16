@@ -596,8 +596,10 @@ export const updatePreferences = async (req, res, next) => {
       onboardingCompleted,
       topicsOfInterest,
       preferredLanguage,
+      preferredLanguages,
       preferredRegions,
       preferredCategories,
+      contentTypes,
       followedTopics,
       mutedTopics
     } = req.body;
@@ -613,8 +615,10 @@ export const updatePreferences = async (req, res, next) => {
     if (onboardingCompleted !== undefined) newPrefFields.onboardingCompleted = Boolean(onboardingCompleted);
     if (topicsOfInterest !== undefined) newPrefFields.topicsOfInterest = topicsOfInterest;
     if (preferredLanguage !== undefined) newPrefFields.preferredLanguage = preferredLanguage;
+    if (preferredLanguages !== undefined) newPrefFields.preferredLanguages = preferredLanguages;
     if (preferredRegions !== undefined) newPrefFields.preferredRegions = preferredRegions;
     if (preferredCategories !== undefined) newPrefFields.preferredCategories = preferredCategories;
+    if (contentTypes !== undefined) newPrefFields.contentTypes = contentTypes;
     if (followedTopics !== undefined) newPrefFields.followedTopics = followedTopics;
     if (mutedTopics !== undefined) newPrefFields.mutedTopics = mutedTopics;
 

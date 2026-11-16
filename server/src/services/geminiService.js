@@ -234,14 +234,14 @@ class GeminiService {
       try {
         this.recordUsage();
         
-        // Timeout after 15s per model to prevent hanging during API spikes
+        // Timeout after 45s per model to allow full completion without premature aborts
         const generatePromise = this.client.models.generateContent({
           model,
           contents: prompt
         });
 
         const timeoutPromise = new Promise((_, reject) =>
-          setTimeout(() => reject(new Error(`Timeout of 15000ms exceeded for model ${model}`)), 15000)
+          setTimeout(() => reject(new Error(`Timeout of 45000ms exceeded for model ${model}`)), 45000)
         );
 
         const response = await Promise.race([generatePromise, timeoutPromise]);
