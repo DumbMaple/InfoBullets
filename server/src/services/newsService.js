@@ -224,16 +224,31 @@ export const getArticleById = async (id) => {
         sections: s,
         structuredContent: {
           executiveSummary: s.executiveBriefing,
-          coreReporting: s.whatHappened ? s.whatHappened.split('\n\n') : (enriched.rawParagraphs?.slice(0, 3) || [found.description]),
+          coreReporting: Array.isArray(s.coreReporting) && s.coreReporting.length > 0
+            ? s.coreReporting
+            : (s.whatHappened ? s.whatHappened.split('\n\n') : (enriched.rawParagraphs?.slice(0, 5) || [found.description])),
           backgroundAndContext: s.background,
-          sectorAnalysis: s.background ? [s.background] : [],
-          timeline: s.timeline.map((t) => ({ phase: t.time, detail: t.event })),
-          keyFacts: s.verifiedFacts,
-          keyEntities: s.peopleAndOrganisations,
-          perspectives: s.perspectives,
+          sectorAnalysis: Array.isArray(s.sectorAnalysis) && s.sectorAnalysis.length > 0
+            ? s.sectorAnalysis
+            : (s.background ? [s.background] : []),
+          deepAnalysis: Array.isArray(s.deepAnalysis) ? s.deepAnalysis : [],
+          historicalContext: Array.isArray(s.historicalContext) ? s.historicalContext : [],
+          sectorImpact: Array.isArray(s.sectorImpact) ? s.sectorImpact : [],
+          timeline: Array.isArray(s.timeline)
+            ? s.timeline.map((t) => ({ phase: t.phase || t.time, detail: t.detail || t.event }))
+            : [],
+          keyFacts: Array.isArray(s.verifiedFacts) && s.verifiedFacts.length > 0
+            ? s.verifiedFacts
+            : (Array.isArray(s.keyFacts) ? s.keyFacts : []),
+          keyEntities: Array.isArray(s.keyEntities) && s.keyEntities.length > 0
+            ? s.keyEntities
+            : (Array.isArray(s.peopleAndOrganisations) ? s.peopleAndOrganisations : []),
+          perspectives: Array.isArray(s.perspectives) ? s.perspectives : [],
           latestDevelopments: s.latestDevelopments,
-          whatHappensNext: s.whatHappensNext,
-          takeaways: s.verifiedFacts.length > 0 ? s.verifiedFacts.slice(0, 4) : [s.executiveBriefing],
+          whatHappensNext: Array.isArray(s.whatHappensNext) ? s.whatHappensNext : [],
+          takeaways: Array.isArray(s.takeaways) && s.takeaways.length > 0
+            ? s.takeaways
+            : (s.verifiedFacts?.length > 0 ? s.verifiedFacts.slice(0, 6) : [s.executiveBriefing]),
           attribution: s.attribution
         },
         relatedArticles: related

@@ -50,6 +50,100 @@ export class NewsDataNewsProvider extends BaseNewsProvider {
     return true;
   }
 
+  /**
+   * Lightweight connectivity test for diagnostic and health monitoring
+   * Never exposes the API key in the returned diagnostic object
+   */
+  async testConnection() {
+    if (!this.isEnabled()) {
+      return {
+        configured: false,
+        working: false,
+        provider: this.name,
+        status: 'unconfigured',
+        message: 'NEWSDATA_API_KEY is missing or contains placeholder in server/.env.',
+        quota: {
+          dailyLimit: this.dailyLimit,
+          requestsToday: this.requestCountToday
+        }
+      };
+    }
+
+    if (!this.checkRateLimit()) {
+      return {
+        configured: true,
+        working: false,
+        provider: this.name,
+        status: 'rate_limited',
+        message: `Daily request limit reached (${this.requestCountToday}/${this.dailyLimit} requests/day).`,
+        quota: {
+          dailyLimit: this.dailyLimit,
+          requestsToday: this.requestCountToday
+        }
+      };
+    }
+
+    const start = performance.now();
+    try {
+      const url = new URL(this.baseUrl);
+      url.searchParams.set('apikey', this.apiKey);
+      url.searchParams.set('category', 'top');
+      url.searchParams.set('language', 'en');
+      url.searchParams.set('size', '1');
+
+      const res = await fetch(url.toString(), {
+        signal: AbortSignal.timeout(this.timeout)
+      });
+      const elapsed = Math.round(performance.now() - start);
+
+      if (res.ok) {
+        this.requestCountToday++;
+        const data = await res.json();
+        return {
+          configured: true,
+          working: true,
+          provider: this.name,
+          latencyMs: elapsed,
+          status: 'active',
+          articlesSampled: data.results?.length || 0,
+          message: `Successfully connected to NewsData.io API (${elapsed}ms).`,
+          quota: {
+            dailyLimit: this.dailyLimit,
+            requestsToday: this.requestCountToday
+          }
+        };
+      } else {
+        return {
+          configured: true,
+          working: false,
+          provider: this.name,
+          latencyMs: elapsed,
+          status: res.status === 429 ? 'rate_limited' : 'http_error',
+          statusCode: res.status,
+          message: `NewsData.io returned HTTP ${res.status}: ${res.statusText}`,
+          quota: {
+            dailyLimit: this.dailyLimit,
+            requestsToday: this.requestCountToday
+          }
+        };
+      }
+    } catch (err) {
+      const elapsed = Math.round(performance.now() - start);
+      return {
+        configured: true,
+        working: false,
+        provider: this.name,
+        latencyMs: elapsed,
+        status: 'error',
+        message: `NewsData.io request failed: ${err.message}`,
+        quota: {
+          dailyLimit: this.dailyLimit,
+          requestsToday: this.requestCountToday
+        }
+      };
+    }
+  }
+
   async fetchByCategory(category = 'general') {
     if (!this.isEnabled()) {
       return null;

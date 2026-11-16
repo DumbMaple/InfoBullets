@@ -404,8 +404,8 @@ export const ArticlePage = () => {
             {/* 1. Verified Core Reporting (Actual factual reporting from accredited wire) */}
             <div className="reading-block core-reporting-block">
               <h2 className="reading-block-heading">
-                <ShieldCheck size={22} className="heading-ornament" />
-                <span>Verified Wire Reporting</span>
+                <ShieldCheck size={18} className="heading-ornament" />
+                <span>Verified Wire Reporting & In-Depth Coverage</span>
               </h2>
               {Array.isArray(structured.coreReporting) && structured.coreReporting.length > 0 ? (
                 structured.coreReporting.map((paragraph, idx) => (
@@ -416,12 +416,38 @@ export const ArticlePage = () => {
               )}
             </div>
 
-            {/* 2. Sector Context & Editorial Analysis (Clearly framed as contextual analysis) */}
+            {/* 2. Deep Investigation & Tactical Breakdown */}
+            {Array.isArray(structured.deepAnalysis) && structured.deepAnalysis.length > 0 && (
+              <div className="reading-block deep-analysis-block">
+                <h2 className="reading-block-heading">
+                  <FileText size={18} className="heading-ornament" />
+                  <span>Deep Investigation & Tactical Breakdown</span>
+                </h2>
+                {structured.deepAnalysis.map((paragraph, idx) => (
+                  <p key={idx} className="body-paragraph">{paragraph}</p>
+                ))}
+              </div>
+            )}
+
+            {/* 3. Historical Precedent & Sector Background */}
+            {Array.isArray(structured.historicalContext) && structured.historicalContext.length > 0 && (
+              <div className="reading-block historical-block">
+                <h2 className="reading-block-heading">
+                  <Clock size={18} className="heading-ornament" />
+                  <span>Historical Precedent & Sector Background</span>
+                </h2>
+                {structured.historicalContext.map((paragraph, idx) => (
+                  <p key={idx} className="body-paragraph">{paragraph}</p>
+                ))}
+              </div>
+            )}
+
+            {/* 4. Sector Context & Strategic Analysis */}
             {Array.isArray(structured.sectorAnalysis) && structured.sectorAnalysis.length > 0 ? (
               <div className="reading-block context-block">
                 <h2 className="reading-block-heading">
-                  <TrendingUp size={22} className="heading-ornament" />
-                  <span>Sector Context & Editorial Analysis</span>
+                  <TrendingUp size={18} className="heading-ornament" />
+                  <span>Sector Context & Strategic Analysis</span>
                 </h2>
                 {structured.sectorAnalysis.map((paragraph, idx) => (
                   <p key={idx} className="body-paragraph">{paragraph}</p>
@@ -430,18 +456,31 @@ export const ArticlePage = () => {
             ) : structured.backgroundAndContext ? (
               <div className="reading-block context-block">
                 <h2 className="reading-block-heading">
-                  <TrendingUp size={22} className="heading-ornament" />
-                  <span>Sector Context & Editorial Analysis</span>
+                  <TrendingUp size={18} className="heading-ornament" />
+                  <span>Sector Context & Strategic Analysis</span>
                 </h2>
                 <p className="body-paragraph">{structured.backgroundAndContext}</p>
               </div>
             ) : null}
 
-            {/* 3. Development Timeline */}
+            {/* 5. Macro Implications & Industry Outlook */}
+            {Array.isArray(structured.sectorImpact) && structured.sectorImpact.length > 0 && (
+              <div className="reading-block impact-block">
+                <h2 className="reading-block-heading">
+                  <Globe size={18} className="heading-ornament" />
+                  <span>Macro Implications & Industry Outlook</span>
+                </h2>
+                {structured.sectorImpact.map((paragraph, idx) => (
+                  <p key={idx} className="body-paragraph">{paragraph}</p>
+                ))}
+              </div>
+            )}
+
+            {/* 6. Development Timeline */}
             {Array.isArray(structured.timeline) && structured.timeline.length > 0 && (
               <div className="reading-block timeline-block editorial-card">
                 <h2 className="reading-block-heading">
-                  <Calendar size={20} className="heading-ornament" />
+                  <Calendar size={18} className="heading-ornament" />
                   <span>Development Timeline</span>
                 </h2>
                 <div className="timeline-steps">
@@ -461,11 +500,11 @@ export const ArticlePage = () => {
               </div>
             )}
 
-            {/* 4. Different Perspectives & Stakeholder Quotes */}
+            {/* 7. Key Perspectives & Official Statements */}
             {Array.isArray(structured.perspectives) && structured.perspectives.length > 0 && (
               <div className="reading-block perspectives-block editorial-card">
                 <h2 className="reading-block-heading">
-                  <Quote size={20} className="heading-ornament" />
+                  <Quote size={18} className="heading-ornament" />
                   <span>Key Perspectives & Official Statements</span>
                 </h2>
                 <div className="perspectives-grid">
@@ -482,28 +521,34 @@ export const ArticlePage = () => {
               </div>
             )}
 
-            {/* 5. Latest Developments */}
+            {/* 8. Latest Developments */}
             {structured.latestDevelopments && (
               <div className="reading-block latest-dev-block editorial-card">
                 <h2 className="reading-block-heading">
-                  <Sparkles size={20} className="heading-ornament gold-text" />
+                  <Sparkles size={18} className="heading-ornament gold-text" />
                   <span>Latest Developments</span>
                 </h2>
-                <p className="body-paragraph">{structured.latestDevelopments}</p>
+                {Array.isArray(structured.latestDevelopments) ? (
+                  structured.latestDevelopments.map((p, idx) => (
+                    <p key={idx} className="body-paragraph">{p}</p>
+                  ))
+                ) : (
+                  <p className="body-paragraph">{structured.latestDevelopments}</p>
+                )}
               </div>
             )}
 
-            {/* 6. What Happens Next */}
+            {/* 9. What Happens Next & Critical Milestones */}
             {Array.isArray(structured.whatHappensNext) && structured.whatHappensNext.length > 0 && (
               <div className="reading-block next-steps-block editorial-card">
                 <h2 className="reading-block-heading">
-                  <Compass size={20} className="heading-ornament gold-text" />
-                  <span>What Happens Next</span>
+                  <Compass size={18} className="heading-ornament gold-text" />
+                  <span>What Happens Next & Critical Milestones</span>
                 </h2>
                 <ul className="next-steps-list">
                   {structured.whatHappensNext.map((step, idx) => (
                     <li key={idx} className="next-step-item">
-                      <ArrowUpRight size={16} className="next-step-icon" />
+                      <ArrowUpRight size={15} className="next-step-icon" />
                       <span>{step}</span>
                     </li>
                   ))}

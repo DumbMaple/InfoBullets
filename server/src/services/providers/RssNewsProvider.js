@@ -16,7 +16,7 @@ export class RssNewsProvider extends BaseNewsProvider {
           ['dc:creator', 'creator']
         ]
       },
-      timeout: 9000,
+      timeout: 4500,
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36 InfoBullets/2.0'
       }
@@ -61,8 +61,8 @@ export class RssNewsProvider extends BaseNewsProvider {
         'https://www.wired.com/feed/category/science/latest/rss'
       ],
       space: [
-        'https://www.space.com/feeds/all',
-        'https://feeds.bbci.co.uk/news/science_and_environment/rss.xml'
+        'https://feeds.bbci.co.uk/news/science_and_environment/rss.xml',
+        'https://www.wired.com/feed/category/science/latest/rss'
       ],
       environment: [
         'https://feeds.bbci.co.uk/news/science_and_environment/rss.xml'
@@ -75,7 +75,7 @@ export class RssNewsProvider extends BaseNewsProvider {
       ],
       general_knowledge: [
         'https://feeds.bbci.co.uk/news/magazine/rss.xml',
-        'https://www.space.com/feeds/all'
+        'https://feeds.bbci.co.uk/news/science_and_environment/rss.xml'
       ],
       sports: [
         'https://feeds.feedburner.com/ndtvsports-cricket',
@@ -163,7 +163,7 @@ export class RssNewsProvider extends BaseNewsProvider {
       { url: 'https://feeds.bbci.co.uk/news/technology/rss.xml', cat: 'technology' },
       { url: 'https://www.wired.com/feed/tag/ai/latest/rss', cat: 'ai' },
       { url: 'https://feeds.bbci.co.uk/news/science_and_environment/rss.xml', cat: 'science' },
-      { url: 'https://www.space.com/feeds/all', cat: 'space' },
+      { url: 'https://www.wired.com/feed/category/science/latest/rss', cat: 'space' },
       { url: 'https://feeds.feedburner.com/ndtvsports-cricket', cat: 'sports' },
       { url: 'https://feeds.bbci.co.uk/sport/rss.xml', cat: 'sports' },
       { url: 'https://feeds.feedburner.com/ndtvmovies-latest', cat: 'entertainment' },

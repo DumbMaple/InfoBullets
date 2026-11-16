@@ -280,40 +280,45 @@ export const resolveAuthenticArticleImage = async (url, title = '', category = '
 };
 
 /**
- * Batch resolves images for a list of articles concurrently (max 5 at a time)
+ * Fast, non-blocking image enrichment for feed streams
+ * Immediately applies any cached authentic images and schedules background enrichment
+ * so feed API response latency remains sub-100ms.
  */
 export const enrichArticlesWithAuthenticImages = async (articles = []) => {
   if (!Array.isArray(articles) || articles.length === 0) return articles;
 
-  const BATCH_SIZE = 6;
-  const enriched = [...articles];
+  // 1. Immediately apply cached authentic images
+  const enriched = articles.map((art) => {
+    if (art.isAuthenticImage) return art;
+    const cached = imageCache.get(art.url);
+    if (cached?.isAuthenticImage && cached.imageUrl) {
+      return {
+        ...art,
+        imageUrl: cached.imageUrl,
+        isAuthenticImage: true,
+        canonicalUrl: cached.resolvedUrl || art.url
+      };
+    }
+    return art;
+  });
 
-  for (let i = 0; i < enriched.length; i += BATCH_SIZE) {
-    const batch = enriched.slice(i, i + BATCH_SIZE);
-    await Promise.all(
-      batch.map(async (art) => {
-        // Only resolve if it doesn't already have an authentic image or has a Google News link
-        if (!art.isAuthenticImage || (art.url && art.url.includes('news.google.com'))) {
-          try {
-            const { imageUrl, isAuthenticImage, resolvedUrl } = await resolveAuthenticArticleImage(
-              art.url,
-              art.title,
-              art.category
-            );
-            if (isAuthenticImage) {
-              art.imageUrl = imageUrl;
-              art.isAuthenticImage = true;
-            }
-            if (resolvedUrl && resolvedUrl !== art.url) {
-              art.canonicalUrl = resolvedUrl;
-            }
-          } catch {
-            // Keep existing image if resolution failed
+  // 2. Trigger asynchronous background resolution for uncached articles (never blocks feed response)
+  setImmediate(async () => {
+    for (const art of enriched) {
+      if (!art.isAuthenticImage) {
+        try {
+          const res = await resolveAuthenticArticleImage(art.url, art.title, art.category);
+          if (res?.isAuthenticImage && res.imageUrl) {
+            art.imageUrl = res.imageUrl;
+            art.isAuthenticImage = true;
+            if (res.resolvedUrl) art.canonicalUrl = res.resolvedUrl;
           }
+        } catch {
+          // Ignore background fetch error
         }
-      })
-    );
-  }
+      }
+    }
+  });
 
   return enriched;
 };
