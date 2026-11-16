@@ -23,10 +23,12 @@ import {
   Globe,
   Quote,
   Compass,
-  MapPin
+  MapPin,
+  Bot
 } from 'lucide-react';
 import { useNews } from '../context/NewsContext';
 import { useAuth } from '../context/AuthContext';
+import { useIntelligence } from '../context/IntelligenceContext';
 import api from '../services/api';
 import { CategoryPlaceholder } from '../components/news/CategoryPlaceholder';
 import { NewsCard } from '../components/news/NewsCard';
@@ -45,6 +47,7 @@ export const ArticlePage = () => {
     unfollowTopic 
   } = useNews();
   const { isAuthenticated, openAuthModal } = useAuth();
+  const { openIntelligence } = useIntelligence();
 
   const [article, setArticle] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -593,6 +596,62 @@ export const ArticlePage = () => {
 
           {/* RIGHT COLUMN: Supplementary Editorial Intelligence Rail */}
           <aside className="article-editorial-sidebar" aria-label="Key Facts and Editorial Intelligence">
+            {/* Panel 0: Interactive InfoBullets Intelligence Quick Assistant */}
+            <div className="sidebar-intel-companion-card editorial-card">
+              <div className="intel-companion-header">
+                <div className="intel-companion-badge">
+                  <Sparkles size={15} className="gold-text" />
+                  <span>INFOBULLETS INTELLIGENCE</span>
+                </div>
+                <span className="intel-live-pill">AI RESEARCH</span>
+              </div>
+              <p className="intel-companion-tagline">
+                Have questions or need deeper background on this story?
+              </p>
+              <div className="intel-quick-actions-list">
+                <button
+                  type="button"
+                  className="intel-quick-action-btn"
+                  onClick={() => openIntelligence(article, 'Explain this story in simple terms')}
+                >
+                  <span>Explain in simple terms</span>
+                  <ArrowUpRight size={13} className="gold-text" />
+                </button>
+                <button
+                  type="button"
+                  className="intel-quick-action-btn"
+                  onClick={() => openIntelligence(article, 'Summarize key developments in 3 bullet points')}
+                >
+                  <span>Summarize in 3 bullets</span>
+                  <ArrowUpRight size={13} className="gold-text" />
+                </button>
+                <button
+                  type="button"
+                  className="intel-quick-action-btn"
+                  onClick={() => openIntelligence(article, 'What is the historical background and context of this event?')}
+                >
+                  <span>Historical context</span>
+                  <ArrowUpRight size={13} className="gold-text" />
+                </button>
+                <button
+                  type="button"
+                  className="intel-quick-action-btn"
+                  onClick={() => openIntelligence(article, 'Compare source perspectives and consensus on this story')}
+                >
+                  <span>Compare sources & consensus</span>
+                  <ArrowUpRight size={13} className="gold-text" />
+                </button>
+              </div>
+              <button
+                type="button"
+                className="btn-editorial-primary btn-open-intelligence-drawer"
+                onClick={() => openIntelligence(article)}
+              >
+                <Bot size={16} />
+                <span>Ask Intelligence About This Story</span>
+              </button>
+            </div>
+
             {/* Panel 1: Key Verified Facts & Developments */}
             {Array.isArray(structured.keyFacts) && structured.keyFacts.length > 0 && (
               <div className="reading-block facts-block editorial-card">
@@ -623,7 +682,28 @@ export const ArticlePage = () => {
               </div>
             )}
 
-            {/* Panel 3: Participating Entities & Stakeholders */}
+            {/* Panel 3: Contextual Related Stories Mini-List in Sidebar */}
+            {Array.isArray(article.relatedArticles) && article.relatedArticles.length > 0 && (
+              <div className="sidebar-related-block editorial-card">
+                <div className="sidebar-related-header">
+                  <TrendingUp size={16} className="gold-text" />
+                  <span className="sidebar-block-title">Related Wire Dispatches</span>
+                </div>
+                <div className="sidebar-related-list">
+                  {article.relatedArticles.slice(0, 3).map((rel, rIdx) => (
+                    <Link key={rel.id || rIdx} to={`/article/${rel.id}`} className="sidebar-related-item">
+                      <div className="sidebar-related-meta">
+                        <span className="sidebar-related-source">{rel.source?.name || 'Wire Reporting'}</span>
+                        <span className="sidebar-related-cat">#{(rel.category || 'General').toUpperCase()}</span>
+                      </div>
+                      <h4 className="sidebar-related-title">{rel.title}</h4>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Panel 4: Participating Entities & Stakeholders */}
             {Array.isArray(structured.keyEntities) && structured.keyEntities.length > 0 && (
               <div className="reading-block entities-block editorial-card">
                 <h3 className="sub-heading">Key Entities Involved</h3>
@@ -638,11 +718,11 @@ export const ArticlePage = () => {
               </div>
             )}
 
-            {/* Panel 4: Dispatch Verification & Publisher accreditation card */}
+            {/* Panel 5: Dispatch Verification & Publisher accreditation card */}
             <div className="sidebar-intel-card editorial-card">
               <div className="intel-card-header">
                 <ShieldCheck size={18} className="gold-text" />
-                <span className="intel-card-title">Wire Metadata</span>
+                <span className="intel-card-title">Wire Metadata & Attribution</span>
               </div>
               <div className="intel-card-body">
                 <div className="intel-data-row">
@@ -655,7 +735,7 @@ export const ArticlePage = () => {
                 </div>
                 <div className="intel-data-row">
                   <span className="intel-label">Attribution</span>
-                  <span className="intel-value">Canonical Publisher</span>
+                  <span className="intel-value">Accredited Wire</span>
                 </div>
                 <div className="intel-data-row">
                   <span className="intel-label">Reading Time</span>

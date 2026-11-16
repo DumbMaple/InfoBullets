@@ -589,11 +589,34 @@ export const getMe = async (req, res) => {
 
 export const updatePreferences = async (req, res, next) => {
   try {
-    const { categories, readingMode, theme } = req.body;
+    const { 
+      categories, 
+      readingMode, 
+      theme,
+      onboardingCompleted,
+      topicsOfInterest,
+      preferredLanguage,
+      preferredRegions,
+      preferredCategories,
+      followedTopics,
+      mutedTopics
+    } = req.body;
     const { isConnected } = getDbStatus();
     const userId = req.user.id || req.user._id;
 
     let updatedPreferences = null;
+
+    const newPrefFields = {};
+    if (categories !== undefined) newPrefFields.categories = categories;
+    if (readingMode !== undefined) newPrefFields.readingMode = readingMode;
+    if (theme !== undefined) newPrefFields.theme = theme;
+    if (onboardingCompleted !== undefined) newPrefFields.onboardingCompleted = Boolean(onboardingCompleted);
+    if (topicsOfInterest !== undefined) newPrefFields.topicsOfInterest = topicsOfInterest;
+    if (preferredLanguage !== undefined) newPrefFields.preferredLanguage = preferredLanguage;
+    if (preferredRegions !== undefined) newPrefFields.preferredRegions = preferredRegions;
+    if (preferredCategories !== undefined) newPrefFields.preferredCategories = preferredCategories;
+    if (followedTopics !== undefined) newPrefFields.followedTopics = followedTopics;
+    if (mutedTopics !== undefined) newPrefFields.mutedTopics = mutedTopics;
 
     if (isConnected) {
       const supabaseAdmin = getSupabaseAdmin();
@@ -606,9 +629,7 @@ export const updatePreferences = async (req, res, next) => {
 
       const merged = {
         ...(currentProfile?.preferences || {}),
-        ...(categories && { categories }),
-        ...(readingMode && { readingMode }),
-        ...(theme && { theme })
+        ...newPrefFields
       };
 
       const { data: updated, error } = await supabaseAdmin
@@ -621,11 +642,7 @@ export const updatePreferences = async (req, res, next) => {
       if (error) throw error;
       updatedPreferences = updated?.preferences || merged;
     } else {
-      const updatedUser = mockStore.updateUserPreferences(userId, {
-        ...(categories && { categories }),
-        ...(readingMode && { readingMode }),
-        ...(theme && { theme })
-      });
+      const updatedUser = mockStore.updateUserPreferences(userId, newPrefFields);
       updatedPreferences = updatedUser.preferences;
     }
 

@@ -329,9 +329,9 @@ export const enrichArticleDetails = async (article) => {
     }
   }
 
-  // 4. Check for AI-powered multi-page depth generation via Google Gemini
+  // 4. Check for AI-powered multi-page depth generation via Google Gemini (opt-in to preserve quota for Intelligence Companion)
   let aiData = null;
-  if (geminiService.isConfigured()) {
+  if (process.env.ENABLE_ARTICLE_AI_ENRICHMENT === 'true' && geminiService.isConfigured()) {
     try {
       const sourceName = publisherName || article.source?.name || 'Accredited Wire';
       const prompt = `You are a chief investigative editor and senior correspondent at InfoBullets.

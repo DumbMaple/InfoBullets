@@ -3,9 +3,14 @@ import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { NewsProvider, useNews } from './context/NewsContext';
+import { IntelligenceProvider } from './context/IntelligenceContext';
 import { Navbar } from './components/layout/Navbar';
 import { ProfileDrawer } from './components/layout/ProfileDrawer';
 import { CategoryNav } from './components/layout/CategoryNav';
+import { MobileBottomNav } from './components/layout/MobileBottomNav';
+import { IntelligenceDrawer } from './components/intelligence/IntelligenceDrawer';
+import { BrandedLoadingScreen } from './components/common/BrandedLoadingScreen';
+import { PersonalizedOnboardingModal } from './components/onboarding/PersonalizedOnboardingModal';
 import { FeaturedStory } from './components/news/FeaturedStory';
 import { HeadlineSlider } from './components/news/HeadlineSlider';
 import { NewsCard } from './components/news/NewsCard';
@@ -17,6 +22,7 @@ import { AuthModal } from './components/auth/AuthModal';
 import { SettingsModal } from './components/auth/SettingsModal';
 import { TopicDiscoveryModal } from './components/topics/TopicDiscoveryModal';
 import { ArticlePage } from './pages/ArticlePage';
+import { PersonalizedFeedView } from './pages/PersonalizedFeedView';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
@@ -32,6 +38,7 @@ import {
 const MainPortal = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user, isAuthenticated, openAuthModal } = useAuth();
   const { 
     activeCategory, 
     setActiveCategory,
@@ -46,20 +53,70 @@ const MainPortal = () => {
   const [pagination, setPagination] = useState({ currentPage: 1, totalPages: 1, totalArticles: 0 });
   const [currentPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [error, setError] = useState(null);
   const [searchIntent, setSearchIntent] = useState(null);
   
-  const [currentView, setCurrentView] = useState('feed'); // 'feed' | 'saved'
+  const [currentView, setCurrentView] = useState('feed'); // 'feed' | 'personalized' | 'saved'
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState('general');
   const [isProfileDrawerOpen, setIsProfileDrawerOpen] = useState(false);
   const [isTopicDiscoveryOpen, setIsTopicDiscoveryOpen] = useState(false);
   const [apiLatency, setApiLatency] = useState(null);
   const [isCached, setIsCached] = useState(false);
 
+  // Check for first-login onboarding requirement
+  useEffect(() => {
+    if (isAuthenticated && user) {
+      if (user.preferences && user.preferences.onboardingCompleted !== true) {
+        setIsOnboardingOpen(true);
+      }
+    }
+  }, [isAuthenticated, user]);
+
+  // Initial app load timer
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setIsInitialLoading(false);
+    }, 950);
+    return () => clearTimeout(timer);
+  }, []);
+
   const handleOpenSettings = (tab = 'general') => {
     setSettingsTab(tab);
     setIsSettingsOpen(true);
+  };
+
+  const handleNavigateHome = () => {
+    if (location.pathname !== '/') navigate('/');
+    setCurrentView('feed');
+    setSearchQuery('');
+    setActiveCategory('all');
+  };
+
+  const handleNavigateForYou = () => {
+    if (location.pathname !== '/') navigate('/');
+    setCurrentView('personalized');
+    setSearchQuery('');
+  };
+
+  const handleNavigateExplore = () => {
+    if (location.pathname !== '/') navigate('/');
+    setCurrentView('feed');
+    const el = document.getElementById('category-nav-bar');
+    if (el) el.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const handleNavigateRegions = () => {
+    if (location.pathname !== '/') navigate('/');
+    setCurrentView('feed');
+    setActiveCategory('chhattisgarh');
+  };
+
+  const handleNavigateSaved = (showSaved = true) => {
+    if (location.pathname !== '/') navigate('/');
+    setCurrentView(showSaved ? 'saved' : 'feed');
   };
 
   // Reset page when category or search changes
@@ -279,18 +336,20 @@ const MainPortal = () => {
 
   return (
     <div className="infobullets-app-root">
+      {/* Signature InfoBullets Loading Experience during App Init */}
+      <BrandedLoadingScreen isVisible={isInitialLoading} />
+
       {/* Top Fixed Navbar */}
       <Navbar
-        onViewSaved={(showSaved) => {
-          if (location.pathname !== '/') {
-            navigate('/');
-          }
-          setCurrentView(showSaved ? 'saved' : 'feed');
-        }}
+        onViewSaved={handleNavigateSaved}
         currentView={currentView}
-        onOpenPreferences={() => handleOpenSettings('general')}
+        onOpenPreferences={() => handleOpenSettings('preferences')}
         onOpenSettings={handleOpenSettings}
         onOpenProfileDrawer={() => setIsProfileDrawerOpen(true)}
+        onNavigateHome={handleNavigateHome}
+        onNavigateForYou={handleNavigateForYou}
+        onNavigateExplore={handleNavigateExplore}
+        onNavigateRegions={handleNavigateRegions}
       />
 
       {/* Primary Routing Switch */}
@@ -300,8 +359,13 @@ const MainPortal = () => {
           element={
             currentView === 'saved' ? (
               <main className="container main-content-wrapper">
-                <SavedArticlesView onBackToFeed={() => setCurrentView('feed')} />
+                <SavedArticlesView onBackToFeed={handleNavigateHome} />
               </main>
+            ) : currentView === 'personalized' ? (
+              <PersonalizedFeedView 
+                onOpenPreferences={() => handleOpenSettings('preferences')}
+                onOpenAuth={(m) => openAuthModal(m)}
+              />
             ) : (
               renderFeedContent()
             )
@@ -338,25 +402,32 @@ const MainPortal = () => {
         </div>
       </footer>
 
+      {/* Mobile Bottom Navigation Bar */}
+      <MobileBottomNav
+        currentView={currentView}
+        onNavigateHome={handleNavigateHome}
+        onNavigateForYou={handleNavigateForYou}
+        onNavigateSaved={() => handleNavigateSaved(true)}
+        onOpenProfileDrawer={() => setIsProfileDrawerOpen(true)}
+      />
+
       {/* Profile & Navigation Side Drawer */}
       <ProfileDrawer
         isOpen={isProfileDrawerOpen}
         onClose={() => setIsProfileDrawerOpen(false)}
-        onNavigateHome={() => {
-          if (location.pathname !== '/') {
-            navigate('/');
-          }
-          setCurrentView('feed');
-          setSearchQuery('');
-          setActiveCategory('all');
-        }}
-        onNavigateSaved={() => {
-          if (location.pathname !== '/') {
-            navigate('/');
-          }
-          setCurrentView('saved');
-        }}
+        onNavigateHome={handleNavigateHome}
+        onNavigateSaved={() => handleNavigateSaved(true)}
         onOpenSettings={handleOpenSettings}
+      />
+
+      {/* InfoBullets Intelligence AI Companion Slide-over Drawer */}
+      <IntelligenceDrawer />
+
+      {/* First-Login Personalized Onboarding Modal */}
+      <PersonalizedOnboardingModal
+        isOpen={isOnboardingOpen}
+        onClose={() => setIsOnboardingOpen(false)}
+        onComplete={() => setCurrentView('personalized')}
       />
 
       {/* Global Modals */}
@@ -379,7 +450,9 @@ export default function App() {
     <AuthProvider>
       <ThemeProvider>
         <NewsProvider>
-          <MainPortal />
+          <IntelligenceProvider>
+            <MainPortal />
+          </IntelligenceProvider>
         </NewsProvider>
       </ThemeProvider>
     </AuthProvider>

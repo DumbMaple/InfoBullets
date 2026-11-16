@@ -37,8 +37,9 @@ class GeminiService {
       this.configuredModel,
       'gemini-3.5-flash',
       'gemini-3.5-flash-lite',
+      'gemini-3.1-flash-lite',
       'gemini-3.6-flash',
-      'gemini-3.1-flash-lite'
+      'gemini-3.7-flash'
     ].filter((v, i, a) => a.indexOf(v) === i);
   }
 
@@ -232,10 +233,18 @@ class GeminiService {
     for (const model of candidateModels) {
       try {
         this.recordUsage();
-        const response = await this.client.models.generateContent({
+        
+        // Timeout after 15s per model to prevent hanging during API spikes
+        const generatePromise = this.client.models.generateContent({
           model,
           contents: prompt
         });
+
+        const timeoutPromise = new Promise((_, reject) =>
+          setTimeout(() => reject(new Error(`Timeout of 15000ms exceeded for model ${model}`)), 15000)
+        );
+
+        const response = await Promise.race([generatePromise, timeoutPromise]);
 
         if (response && response.text) {
           return response.text;

@@ -9,6 +9,7 @@ import authRoutes from './routes/authRoutes.js';
 import bookmarkRoutes from './routes/bookmarkRoutes.js';
 import voteRoutes from './routes/voteRoutes.js';
 import topicRoutes from './routes/topicRoutes.js';
+import intelligenceRoutes from './routes/intelligenceRoutes.js';
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 
 const app = express();
@@ -79,6 +80,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/bookmarks', bookmarkRoutes);
 app.use('/api/votes', voteRoutes);
 app.use('/api/topics', topicRoutes);
+app.use('/api/intelligence', intelligenceRoutes);
 
 // Catch 404 & Centralized Error Handler
 app.use(notFound);

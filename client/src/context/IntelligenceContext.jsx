@@ -1,0 +1,121 @@
+import React, { createContext, useContext, useState, useCallback } from 'react';
+import api from '../services/api';
+
+const IntelligenceContext = createContext(null);
+
+export const IntelligenceProvider = ({ children }) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [articleContext, setArticleContext] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [followUps, setFollowUps] = useState([]);
+
+  const openIntelligence = useCallback((initialArticle = null, starterPrompt = null) => {
+    if (initialArticle) {
+      setArticleContext(initialArticle);
+    }
+    setIsOpen(true);
+    if (starterPrompt) {
+      // Trigger query right away
+      sendMessage(starterPrompt, initialArticle);
+    }
+  }, []);
+
+  const closeIntelligence = useCallback(() => {
+    setIsOpen(false);
+  }, []);
+
+  const clearArticleContext = useCallback(() => {
+    setArticleContext(null);
+  }, []);
+
+  const clearHistory = useCallback(() => {
+    setMessages([]);
+    setError(null);
+    setFollowUps([]);
+  }, []);
+
+  const sendMessage = useCallback(async (text, overrideArticleContext = undefined) => {
+    if (!text || !text.trim()) return;
+
+    const queryText = text.trim();
+    const activeCtx = overrideArticleContext !== undefined ? overrideArticleContext : articleContext;
+
+    // Add user message to thread
+    const userMsg = {
+      id: `user-${Date.now()}`,
+      role: 'user',
+      text: queryText,
+      timestamp: new Date().toISOString()
+    };
+
+    setMessages((prev) => [...prev, userMsg]);
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      // Build history for backend
+      const historyPayload = messages.slice(-4).map(m => ({
+        role: m.role,
+        text: m.text
+      }));
+
+      const res = await api.post('/intelligence/chat', {
+        message: queryText,
+        articleContext: activeCtx,
+        history: historyPayload
+      });
+
+      if (res.success && res.data) {
+        const assistantMsg = {
+          id: `ai-${Date.now()}`,
+          role: 'assistant',
+          text: res.data.answer,
+          citations: res.data.citations || [],
+          timestamp: new Date().toISOString()
+        };
+
+        setMessages((prev) => [...prev, assistantMsg]);
+        setFollowUps(res.data.suggestedFollowUps || []);
+      } else {
+        throw new Error(res.message || 'Unable to generate intelligence analysis.');
+      }
+    } catch (err) {
+      console.error('Intelligence AI query failed:', err);
+      setError(err.message || 'Intelligence service connection temporarily unavailable.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [articleContext, messages]);
+
+  return (
+    <IntelligenceContext.Provider
+      value={{
+        isOpen,
+        articleContext,
+        messages,
+        isLoading,
+        error,
+        followUps,
+        openIntelligence,
+        closeIntelligence,
+        clearArticleContext,
+        clearHistory,
+        sendMessage
+      }}
+    >
+      {children}
+    </IntelligenceContext.Provider>
+  );
+};
+
+export const useIntelligence = () => {
+  const context = useContext(IntelligenceContext);
+  if (!context) {
+    throw new Error('useIntelligence must be used within an IntelligenceProvider');
+  }
+  return context;
+};
+
+export default IntelligenceContext;

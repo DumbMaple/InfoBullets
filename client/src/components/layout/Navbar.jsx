@@ -5,20 +5,32 @@ import {
   Bookmark, 
   User, 
   X, 
-  Menu
+  Menu,
+  Sparkles,
+  Bot,
+  Compass,
+  MapPin,
+  Sliders,
+  Home
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useNews } from '../../context/NewsContext';
+import { useIntelligence } from '../../context/IntelligenceContext';
 
 export const Navbar = ({ 
   onViewSaved, 
   currentView, 
   onOpenPreferences, 
-  onOpenProfileDrawer 
+  onOpenProfileDrawer,
+  onNavigateHome,
+  onNavigateForYou,
+  onNavigateExplore,
+  onNavigateRegions
 }) => {
   const navigate = useNavigate();
   const { user, isAuthenticated, openAuthModal } = useAuth();
   const { searchQuery, setSearchQuery, savedArticles } = useNews();
+  const { openIntelligence } = useIntelligence();
   const [localQuery, setLocalQuery] = useState(searchQuery);
 
   // Sync local query if search query is reset globally
@@ -148,6 +160,20 @@ export const Navbar = ({
 
         {/* Top-Right: Saved Stories and Reader Quick Controls */}
         <div className="nav-actions">
+          {/* InfoBullets Intelligence Quick Launcher */}
+          <button
+            type="button"
+            id="nav-intelligence-header-btn"
+            className="nav-intelligence-pill-btn"
+            onClick={() => openIntelligence()}
+            title="Open InfoBullets Intelligence AI Companion"
+            aria-label="Open InfoBullets Intelligence AI Companion"
+          >
+            <Sparkles size={15} className="gold-text" />
+            <span className="intel-btn-text">Intelligence</span>
+            <span className="intel-header-badge">AI</span>
+          </button>
+
           {/* Saved Articles Shortcut */}
           <button
             id="nav-saved-btn"
@@ -193,6 +219,75 @@ export const Navbar = ({
           )}
         </div>
       </div>
+
+      {/* Editorial Navigation Tabs Bar */}
+      <nav className="navbar-editorial-tabs-bar" aria-label="Editorial Sections Navigation">
+        <div className="container navbar-tabs-inner">
+          <button
+            type="button"
+            className={`editorial-nav-tab ${currentView === 'feed' ? 'active' : ''}`}
+            onClick={onNavigateHome}
+          >
+            <Home size={14} />
+            <span>Home</span>
+          </button>
+
+          <button
+            type="button"
+            className={`editorial-nav-tab ${currentView === 'personalized' ? 'active' : ''}`}
+            onClick={onNavigateForYou}
+          >
+            <Sparkles size={14} className="gold-text" />
+            <span>For You</span>
+            <span className="tab-pill-badge">Personalized</span>
+          </button>
+
+          <button
+            type="button"
+            className="editorial-nav-tab"
+            onClick={onNavigateExplore}
+          >
+            <Compass size={14} />
+            <span>Explore</span>
+          </button>
+
+          <button
+            type="button"
+            className="editorial-nav-tab"
+            onClick={onNavigateRegions}
+          >
+            <MapPin size={14} />
+            <span>Regions</span>
+          </button>
+
+          <button
+            type="button"
+            className={`editorial-nav-tab ${currentView === 'saved' ? 'active' : ''}`}
+            onClick={() => onViewSaved(true)}
+          >
+            <Bookmark size={14} />
+            <span>Saved</span>
+          </button>
+
+          <button
+            type="button"
+            className="editorial-nav-tab intelligence-tab"
+            onClick={() => openIntelligence()}
+          >
+            <Bot size={14} className="gold-text" />
+            <span>Intelligence</span>
+          </button>
+
+          <button
+            type="button"
+            className="editorial-nav-tab"
+            onClick={onOpenPreferences}
+          >
+            <Sliders size={14} />
+            <span>Settings</span>
+          </button>
+        </div>
+      </nav>
     </header>
   );
 };
