@@ -271,7 +271,7 @@ export const PersonalizedOnboardingModal = ({ isOpen, onClose, onComplete }) => 
           <div className="onboarding-brand-pill">
             <span className="onboarding-monogram">IB</span>
             <div>
-              <span className="onboarding-header-title">INFOBULLETS INTELLIGENCE</span>
+              <span className="onboarding-header-title">INFOBOT</span>
               <span className="onboarding-step-counter">
                 STAGE {step} OF {totalSteps} &bull; {step === 1 ? 'EDITORIAL BEATS' : step === 2 ? 'LANGUAGES' : step === 3 ? 'REGIONAL FOCUS' : step === 4 ? 'FINE-TUNING' : 'FEED PREVIEW'}
               </span>
@@ -364,7 +364,7 @@ export const PersonalizedOnboardingModal = ({ isOpen, onClose, onComplete }) => 
                   Choose your reading & conversational languages
                 </h2>
                 <p className="step-lead">
-                  InfoBullets delivers dispatches in multiple languages. Our AI Intelligence Companion seamlessly understands and replies in English, Hindi, and natural Hinglish.
+                  InfoBullets delivers dispatches in multiple languages. Our InfoBot AI companion seamlessly understands and replies in English, Hindi, and natural Hinglish.
                 </p>
                 <div className="step-counter-pill">
                   <Languages size={14} className="gold-text" />
@@ -404,7 +404,7 @@ export const PersonalizedOnboardingModal = ({ isOpen, onClose, onComplete }) => 
               <div className="language-availability-note">
                 <Globe size={15} className="gold-text flex-shrink-0" />
                 <span>
-                  <strong>Editorial Note:</strong> Content availability and regional wire depth vary by source publisher. InfoBullets Intelligence can translate or synthesize dispatches across all selected languages anytime.
+                  <strong>Editorial Note:</strong> Content availability and regional wire depth vary by source publisher. InfoBot can translate or synthesize dispatches across all selected languages anytime.
                 </span>
               </div>
             </div>

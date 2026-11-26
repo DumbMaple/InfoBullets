@@ -1,15 +1,14 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { 
   X, 
   Sparkles, 
   Send, 
-  Trash2, 
+  Square,
   ExternalLink, 
   FileText, 
   ShieldCheck, 
   HelpCircle, 
   ArrowUpRight,
-  RefreshCw,
   Copy,
   Check,
   Bot,
@@ -37,12 +36,120 @@ const AI_LANGUAGES = [
   { id: 'hinglish', label: 'Hinglish (हिंग्लिश)', flag: '💬' }
 ];
 
+const THINKING_MESSAGES = [
+  'Thinking...',
+  'Checking the latest reports...',
+  'Connecting the dots...',
+  'Putting the story together...'
+];
+
+// Helper to render formatted markdown inline without giant boxes
+const FormattedMessage = ({ text }) => {
+  if (!text) return null;
+
+  const blocks = useMemo(() => {
+    const rawLines = text.split('\n');
+    const parsed = [];
+    let currentList = [];
+
+    const flushList = () => {
+      if (currentList.length > 0) {
+        parsed.push({ type: 'list', items: [...currentList] });
+        currentList = [];
+      }
+    };
+
+    rawLines.forEach((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) {
+        flushList();
+        return;
+      }
+
+      // Headings
+      if (trimmed.startsWith('### ')) {
+        flushList();
+        parsed.push({ type: 'h3', content: trimmed.replace(/^###\s*/, '') });
+      } else if (trimmed.startsWith('## ')) {
+        flushList();
+        parsed.push({ type: 'h2', content: trimmed.replace(/^##\s*/, '') });
+      } else if (trimmed.startsWith('# ')) {
+        flushList();
+        parsed.push({ type: 'h1', content: trimmed.replace(/^#\s*/, '') });
+      } else if (trimmed.startsWith('- ') || trimmed.startsWith('* ') || trimmed.startsWith('• ')) {
+        // Bullet item
+        currentList.push(trimmed.replace(/^[-*•]\s*/, ''));
+      } else if (/^\d+\.\s/.test(trimmed)) {
+        // Numbered item
+        currentList.push(trimmed.replace(/^\d+\.\s*/, ''));
+      } else {
+        flushList();
+        parsed.push({ type: 'p', content: trimmed });
+      }
+    });
+
+    flushList();
+    return parsed;
+  }, [text]);
+
+  const renderInlineFormatted = (str) => {
+    // Basic bold **text** parsing
+    const parts = str.split(/(\*\*.*?\*\*)/g);
+    return parts.map((part, i) => {
+      if (part.startsWith('**') && part.endsWith('**')) {
+        return <strong key={i} className="intel-bold">{part.slice(2, -2)}</strong>;
+      }
+      return part;
+    });
+  };
+
+  return (
+    <div className="intel-editorial-content">
+      {blocks.map((block, idx) => {
+        if (block.type === 'h1' || block.type === 'h2') {
+          return (
+            <h3 key={idx} className="intel-editorial-h2">
+              {renderInlineFormatted(block.content)}
+            </h3>
+          );
+        }
+        if (block.type === 'h3') {
+          return (
+            <h4 key={idx} className="intel-editorial-h3">
+              {renderInlineFormatted(block.content)}
+            </h4>
+          );
+        }
+        if (block.type === 'list') {
+          return (
+            <ul key={idx} className="intel-editorial-list">
+              {block.items.map((item, itemIdx) => (
+                <li key={itemIdx} className="intel-editorial-li">
+                  <span className="bullet-dot" aria-hidden="true">•</span>
+                  <span>{renderInlineFormatted(item)}</span>
+                </li>
+              ))}
+            </ul>
+          );
+        }
+        return (
+          <p key={idx} className="intel-editorial-p">
+            {renderInlineFormatted(block.content)}
+          </p>
+        );
+      })}
+    </div>
+  );
+};
+
 export const IntelligenceDrawer = () => {
   const {
     isOpen,
     articleContext,
     messages,
     isLoading,
+    isStreaming,
+    thinkingStatus,
     error,
     followUps,
     currentMode,
@@ -52,15 +159,28 @@ export const IntelligenceDrawer = () => {
     closeIntelligence,
     clearArticleContext,
     clearHistory,
-    sendMessage
+    sendMessage,
+    stopGeneration
   } = useIntelligence();
 
   const [input, setInput] = useState('');
   const [copiedIndex, setCopiedIndex] = useState(null);
   const [isLangMenuOpen, setIsLangMenuOpen] = useState(false);
+  const [thinkingIndex, setThinkingIndex] = useState(0);
+
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
 
+  // Cycle thinking messages every 2.4s for delightful anticipation
+  useEffect(() => {
+    if (!isLoading) return;
+    const interval = setInterval(() => {
+      setThinkingIndex((prev) => (prev + 1) % THINKING_MESSAGES.length);
+    }, 2400);
+    return () => clearInterval(interval);
+  }, [isLoading]);
+
+  // Focus input when opened
   useEffect(() => {
     if (isOpen) {
       setTimeout(() => {
@@ -69,9 +189,10 @@ export const IntelligenceDrawer = () => {
     }
   }, [isOpen]);
 
+  // Smooth autoscroll to latest tokens/messages
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, isLoading]);
+  }, [messages, isLoading, isStreaming]);
 
   if (!isOpen) return null;
 
@@ -97,75 +218,69 @@ export const IntelligenceDrawer = () => {
     }
   };
 
-  // Dynamic starter prompts tailored to mode and article context
+  // Curated starter prompts
   const getStarterPrompts = () => {
     if (articleContext) {
       if (currentLanguage === 'hinglish') {
         return [
-          'Ye news actually important kyun hai? Simple Hinglish mein samjhao',
-          'Is story ke 3 main bullet points batao',
-          'Iska background kya hai aur aage kya hoga?',
-          'Doosre news channels ispar kya bol rahe hain?'
+          'Ye story actually important kyun hai? Simple Hinglish mein samjhao',
+          'Iske 3 main key facts batao',
+          'Iska background aur aage ka impact kya hoga?'
         ];
       }
       if (currentLanguage === 'hi') {
         return [
-          'इस समाचार का मुख्य सार सरल हिंदी में समझाइए',
+          'इस समाचार का मुख्य सार सरल हिंदी में बताइए',
           'इसके 3 सबसे महत्वपूर्ण मुख्य बिंदु क्या हैं?',
-          'इस घटना की ऐतिहासिक पृष्ठभूमि क्या है?',
           'आम जनता पर इसका क्या प्रभाव पड़ेगा?'
         ];
       }
       if (currentMode === 'quick') {
         return [
-          '3 bullet point key summary of this story',
+          '3-bullet essential summary of this dispatch',
           'Key verified facts & primary figures only',
-          'What happens next in 2 sentences?'
+          'What are the immediate next steps?'
         ];
       }
       if (currentMode === 'explain_new') {
         return [
-          "Explain this story like I've never read news about it before",
-          'What is the fundamental issue here using an everyday analogy?',
-          'Why should an ordinary person care about this?'
+          "Explain this like I've never heard of it before",
+          'What is the core issue using an everyday analogy?',
+          'Why does this matter to ordinary people?'
         ];
       }
       if (currentMode === 'deep_dive') {
         return [
-          'Comprehensive deep dive: tactical analysis & sector impact',
-          'Compare official statements vs independent ground reporting',
-          'Historical precedent and long-term geopolitical consequences'
+          'Investigative breakdown: background origin & market impact',
+          'Compare official claims vs ground wire reporting',
+          'Geopolitical and policy implications'
         ];
       }
       return [
         'Break down this story in simple, conversational terms',
-        'Ye news actually important kyun hai? (Hinglish)',
         'What is the bigger picture behind this headline?',
         'Compare perspectives across different news outlets'
       ];
     }
 
-    // Global feed mode
     if (currentLanguage === 'hinglish') {
       return [
-        'Aaj ki sabse important news kya hai? Simple Hinglish briefing do',
+        'Aaj ki sabse important news kya hai? Simple briefing do',
         'India ke tech aur AI space mein kya chal raha hai?',
-        'Chhattisgarh aur regional updates ka quick summary do',
-        'Global economy mein kya bada ho raha hai?'
+        'Global economy mein kya bada update hai?'
       ];
     }
     if (currentLanguage === 'hi') {
       return [
         'आज की शीर्ष राष्ट्रीय और अंतर्राष्ट्रीय खबरें क्या हैं?',
         'भारतीय अर्थव्यवस्था और तकनीक जगत के मुख्य समाचार बताइए',
-        'छत्तीसगढ़ और क्षेत्रीय विकास पर नवीनतम रिपोर्ट क्या है?'
+        'पर्यावरण और विज्ञान क्षेत्र की ताजा खबरें बताइए'
       ];
     }
     return [
-      "Give me today's essential briefing like a smart friend catching me up",
-      'What are the most crucial developments in India today?',
-      'Explain the latest breakthroughs in AI and robotics without jargon',
-      'What is happening in regional governance in Chhattisgarh and Raipur?'
+      "Catch me up on today's essential headlines like a friend",
+      'What are the most crucial tech and AI breakthroughs today?',
+      'Give me a balanced briefing on global and national markets'
     ];
   };
 
@@ -174,293 +289,249 @@ export const IntelligenceDrawer = () => {
   return (
     <div className="intelligence-drawer-overlay" onClick={closeIntelligence}>
       <aside 
-        className="intelligence-drawer-panel editorial-card"
+        className="intelligence-drawer-panel"
         onClick={(e) => e.stopPropagation()}
-        aria-label="InfoBullets Intelligence Research Companion"
+        aria-label="InfoBot Research Companion"
       >
-        {/* Header Strip */}
-        <header className="intel-drawer-header">
-          <div className="intel-drawer-brand">
-            <div className="intel-avatar-box">
-              <Sparkles size={18} className="gold-text" />
-            </div>
-            <div>
-              <div className="intel-title-row">
-                <span className="intel-title">InfoBullets Intelligence</span>
-                <span className="intel-badge">GEN Z COMPANION</span>
-              </div>
-              <p className="intel-subtitle">Smart • Grounded • Multilingual Research</p>
+        {/* 1. COMPACT, ELEGANT HEADER */}
+        <header className="intel-header-clean">
+          <div className="intel-brand-group">
+            <span className="intel-live-indicator" aria-hidden="true" />
+            <div className="intel-brand-text">
+              <span className="intel-brand-title">InfoBot</span>
+              <span className="intel-brand-sub">AI Research Companion</span>
             </div>
           </div>
 
-          <div className="intel-header-actions">
-            {/* Language Selector Dropdown */}
+          <div className="intel-header-controls">
+            {/* Minimal Language Selector Pill */}
             <div className="intel-lang-menu-wrapper">
               <button
                 type="button"
-                className="intel-lang-pill-btn"
+                className="intel-lang-pill-minimal"
                 onClick={() => setIsLangMenuOpen(!isLangMenuOpen)}
                 title="Select language"
+                aria-label={`Current language: ${activeLanguageObj.label}`}
               >
                 <span>{activeLanguageObj.flag}</span>
-                <span className="lang-pill-text">{activeLanguageObj.label}</span>
-                <ChevronDown size={13} className={`lang-chevron ${isLangMenuOpen ? 'open' : ''}`} />
+                <span className="intel-lang-code">{activeLanguageObj.id.toUpperCase()}</span>
+                <ChevronDown size={12} className={`intel-chevron ${isLangMenuOpen ? 'open' : ''}`} />
               </button>
 
               {isLangMenuOpen && (
-                <div className="intel-lang-dropdown editorial-card">
+                <div className="intel-lang-menu-dropdown">
                   {AI_LANGUAGES.map((lang) => (
                     <button
                       key={lang.id}
                       type="button"
-                      className={`intel-lang-option ${currentLanguage === lang.id ? 'active' : ''}`}
+                      className={`intel-lang-item ${currentLanguage === lang.id ? 'active' : ''}`}
                       onClick={() => {
                         setCurrentLanguage(lang.id);
                         setIsLangMenuOpen(false);
                       }}
                     >
-                      <span className="lang-opt-flag">{lang.flag}</span>
-                      <span className="lang-opt-name">{lang.label}</span>
-                      {currentLanguage === lang.id && <Check size={14} className="gold-text" />}
+                      <span className="lang-item-flag">{lang.flag}</span>
+                      <span className="lang-item-label">{lang.label}</span>
+                      {currentLanguage === lang.id && <Check size={13} className="gold-text" />}
                     </button>
                   ))}
                 </div>
               )}
             </div>
 
+            {/* Clear Chat Button */}
             {messages.length > 0 && (
               <button 
                 type="button" 
-                className="intel-icon-btn" 
+                className="intel-action-icon-btn" 
                 onClick={clearHistory}
-                title="Clear conversation history"
+                title="Clear conversation"
                 aria-label="Clear conversation history"
               >
                 <RotateCcw size={15} />
               </button>
             )}
+
+            {/* Clean Close Button */}
             <button 
               type="button" 
-              className="intel-icon-btn" 
+              className="intel-action-icon-btn close-btn" 
               onClick={closeIntelligence}
               title="Close companion"
               aria-label="Close companion"
             >
-              <X size={18} />
+              <X size={17} />
             </button>
           </div>
         </header>
 
-        {/* 4 Mode Selector Bar */}
-        <div className="intel-mode-selector-bar">
-          {AI_MODES.map((m) => {
-            const Icon = m.icon;
-            const isSelected = currentMode === m.id;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                className={`intel-mode-tab ${isSelected ? 'active' : ''}`}
-                onClick={() => setCurrentMode(m.id)}
-                title={m.desc}
-              >
-                <Icon size={14} className={isSelected ? 'gold-text' : 'mode-icon'} />
-                <span>{m.label}</span>
-              </button>
-            );
-          })}
+        {/* 2. MODERN UNDERSTATED MODE SELECTOR */}
+        <div className="intel-mode-strip">
+          <div className="intel-mode-segmented-control" role="tablist">
+            {AI_MODES.map((m) => {
+              const Icon = m.icon;
+              const isSelected = currentMode === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  className={`intel-mode-segment ${isSelected ? 'active' : ''}`}
+                  onClick={() => setCurrentMode(m.id)}
+                  title={m.desc}
+                >
+                  <Icon size={13} className="mode-segment-icon" />
+                  <span>{m.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Active Article Context Banner */}
-        {articleContext && (
-          <div className="intel-context-banner">
-            <div className="intel-context-info">
-              <FileText size={15} className="gold-text flex-shrink-0" />
-              <div className="intel-context-text">
-                <span className="intel-context-label">ARTICLE GROUNDING ACTIVE:</span>
-                <span className="intel-context-title" title={articleContext.title}>
-                  {articleContext.title}
-                </span>
-                <span className="intel-context-source">
-                  via {articleContext.source?.name || articleContext.sourceName || 'Wire Feed'}
-                </span>
-              </div>
-            </div>
-            <button 
-              type="button" 
-              className="intel-unlink-btn"
-              onClick={clearArticleContext}
-              title="Unlink article and chat globally"
-            >
-              Unlink
-            </button>
-          </div>
-        )}
-
-        {/* Chat Messages Body */}
-        <div className="intel-messages-container">
+        {/* 3. CONVERSATION AREA */}
+        <div className="intel-conversation-viewport">
           {messages.length === 0 ? (
-            <div className="intel-welcome-view">
-              <div className="intel-welcome-icon">
-                <Bot size={34} className="gold-text" />
+            /* Spacious Welcome Screen */
+            <div className="intel-welcome-editorial">
+              <div className="intel-welcome-crest">
+                <Sparkles size={22} className="gold-text" />
               </div>
-              <h3 className="intel-welcome-heading">
-                Hey! What are you curious about today?
-              </h3>
-              <p className="intel-welcome-desc">
+              <h2 className="intel-welcome-title">
+                What are you curious about?
+              </h2>
+              <p className="intel-welcome-subtitle">
                 {articleContext 
-                  ? `I'm tuned to this dispatch. Ask me to break it down simply, analyze the background, or explain in English, Hindi or Hinglish.` 
-                  : `Your smart, no-nonsense news research buddy. Ask for quick facts, deep dives, or straightforward explanations in English, Hindi, or Hinglish.`}
+                  ? `Exploring "${articleContext.title}". Ask InfoBot for key takeaways, historical context, or a plain-language breakdown.` 
+                  : `Your intelligent, grounded research companion. Ask anything in English, Hindi, or Hinglish.`}
               </p>
 
-              <div className="intel-starters-section">
-                <span className="starters-label">SUGGESTED CONVERSATIONS</span>
-                <div className="starters-list">
-                  {getStarterPrompts().map((chip, idx) => (
+              {/* Starter Conversation Prompts */}
+              <div className="intel-starters-cluster">
+                <span className="starters-cluster-kicker">SUGGESTED EXPLORATIONS</span>
+                <div className="starters-grid">
+                  {getStarterPrompts().map((promptText, idx) => (
                     <button
                       key={idx}
                       type="button"
-                      className="starter-chip"
-                      onClick={() => sendMessage(chip)}
+                      className="intel-starter-card"
+                      onClick={() => sendMessage(promptText)}
                     >
-                      <span>{chip}</span>
-                      <ArrowUpRight size={14} className="starter-arrow" />
+                      <span className="starter-text">{promptText}</span>
+                      <ArrowUpRight size={13} className="starter-arrow-icon" />
                     </button>
                   ))}
                 </div>
               </div>
             </div>
           ) : (
-            <div className="intel-thread">
+            /* Active Message Stream */
+            <div className="intel-editorial-stream">
               {messages.map((msg, index) => (
                 <div 
                   key={msg.id || index} 
-                  className={`intel-message-row ${msg.role === 'user' ? 'user' : 'assistant'}`}
+                  className={`intel-stream-item ${msg.role === 'user' ? 'user' : 'assistant'}`}
                 >
-                  {msg.role === 'assistant' && (
-                    <div className="intel-msg-avatar">
-                      <Sparkles size={14} className="gold-text" />
+                  {msg.role === 'user' ? (
+                    /* Understated User Bubble */
+                    <div className="intel-user-bubble">
+                      <p className="intel-user-text">{msg.text}</p>
                     </div>
-                  )}
+                  ) : (
+                    /* Calm, Editorial Assistant Article */
+                    <div className="intel-assistant-article">
+                      <div className="intel-article-meta-header">
+                        <div className="intel-meta-left">
+                          <span className="intel-monogram-spark">
+                            <Sparkles size={13} className="gold-text" />
+                          </span>
+                          <span className="intel-editorial-source-tag">
+                            {AI_MODES.find(m => m.id === msg.mode)?.label || 'Casual'}
+                          </span>
+                        </div>
 
-                  <div className="intel-bubble-container">
-                    {msg.role === 'assistant' && (
-                      <div className="intel-bubble-mode-pill">
-                        <span>{AI_MODES.find(m => m.id === msg.mode)?.label || 'Casual'}</span>
-                        <span className="dot-sep">&bull;</span>
-                        <span>{AI_LANGUAGES.find(l => l.id === msg.language)?.label || 'Auto'}</span>
+                        <button
+                          type="button"
+                          className="intel-mini-copy-btn"
+                          onClick={() => handleCopyText(msg.text, index)}
+                          title="Copy response"
+                        >
+                          {copiedIndex === index ? (
+                            <>
+                              <Check size={12} className="gold-text" />
+                              <span>Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy size={12} />
+                              <span>Copy</span>
+                            </>
+                          )}
+                        </button>
                       </div>
-                    )}
 
-                    <div className="intel-bubble">
-                      <div className="intel-bubble-text">
-                        {msg.text.split('\n').map((paragraph, pIdx) => {
-                          if (!paragraph.trim()) return <br key={pIdx} />;
-                          if (paragraph.startsWith('- ') || paragraph.startsWith('* ')) {
-                            return (
-                              <li key={pIdx} className="intel-bullet-item">
-                                {paragraph.replace(/^[-*]\s*/, '')}
-                              </li>
-                            );
-                          }
-                          if (paragraph.startsWith('### ')) {
-                            return <h4 key={pIdx} className="intel-h4">{paragraph.replace(/^###\s*/, '')}</h4>;
-                          }
-                          if (paragraph.startsWith('## ')) {
-                            return <h3 key={pIdx} className="intel-h3">{paragraph.replace(/^##\s*/, '')}</h3>;
-                          }
-                          return <p key={pIdx} className="intel-p">{paragraph}</p>;
-                        })}
-                      </div>
+                      {/* Editorial Markdown Body */}
+                      <FormattedMessage text={msg.text} />
 
-                      {msg.role === 'assistant' && (
-                        <div className="intel-bubble-footer">
-                          <button
-                            type="button"
-                            className="intel-copy-btn"
-                            onClick={() => handleCopyText(msg.text, index)}
-                            title="Copy response to clipboard"
-                          >
-                            {copiedIndex === index ? (
-                              <>
-                                <Check size={13} className="gold-text" />
-                                <span>Copied</span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy size={13} />
-                                <span>Copy</span>
-                              </>
-                            )}
-                          </button>
-
-                          {Array.isArray(msg.citations) && msg.citations.length > 0 && (
-                            <div className="intel-citations-row">
-                              <span className="citation-tag">ACCORDING TO:</span>
-                              {msg.citations.map((cite, cIdx) => (
-                                <span key={cIdx} className="citation-chip">
-                                  {cite.name}
-                                </span>
-                              ))}
-                            </div>
+                      {/* Clean Citation Footnote */}
+                      {Array.isArray(msg.citations) && msg.citations.length > 0 && (
+                        <div className="intel-article-citation-box">
+                          <ShieldCheck size={13} className="gold-text flex-shrink-0" />
+                          <span className="citation-lead">Grounded in wire reporting by:</span>
+                          <span className="citation-source-name">{msg.citations[0].name}</span>
+                          {msg.citations[0].url && (
+                            <a
+                              href={msg.citations[0].url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="citation-link"
+                              title="Visit official publisher wire"
+                            >
+                              <ExternalLink size={11} />
+                            </a>
                           )}
                         </div>
                       )}
                     </div>
-                  </div>
+                  )}
                 </div>
               ))}
 
+              {/* Elegant, Subtle Thinking/Typing Indicator */}
               {isLoading && (
-                <div className="intel-message-row assistant loading-row">
-                  <div className="intel-msg-avatar">
-                    <RefreshCw size={14} className="gold-text spin-icon" />
+                <div className="intel-thinking-indicator">
+                  <div className="thinking-dots">
+                    <span className="dot dot-1" />
+                    <span className="dot dot-2" />
+                    <span className="dot dot-3" />
                   </div>
-                  <div className="intel-bubble-container">
-                    <div className="intel-bubble loading-bubble">
-                      <div className="intel-thinking-pulse">
-                        <span className="pulse-dot" />
-                        <span className="pulse-dot" />
-                        <span className="pulse-dot" />
-                      </div>
-                      <span className="thinking-text">
-                        {currentLanguage === 'hinglish' 
-                          ? 'InfoBullets Intelligence reporting synthesize kar raha hai...'
-                          : currentLanguage === 'hi'
-                          ? 'सत्यापित समाचार रिपोर्ट का विश्लेषण किया जा रहा है...'
-                          : 'Synthesizing verified reports & context...'}
-                      </span>
-                    </div>
-                  </div>
+                  <span className="thinking-status-phrase">
+                    {thinkingStatus || THINKING_MESSAGES[thinkingIndex]}
+                  </span>
                 </div>
               )}
 
+              {/* Error Notice */}
               {error && (
-                <div className="intel-error-card">
-                  <span className="error-text">{error}</span>
+                <div className="intel-editorial-error">
+                  <span>{error}</span>
                 </div>
               )}
 
               {/* Follow-up question chips */}
               {!isLoading && followUps.length > 0 && (
-                <div className="intel-followups-container">
-                  <span className="followups-title">
-                    {currentLanguage === 'hinglish' 
-                      ? 'AUR KYA JAANNA CHAHTE HO?'
-                      : currentLanguage === 'hi'
-                      ? 'आगे क्या जानना चाहते हैं?'
-                      : 'EXPLORE FURTHER:'}
-                  </span>
-                  <div className="followups-list">
-                    {followUps.map((q, qIdx) => (
+                <div className="intel-next-steps-section">
+                  <span className="next-steps-kicker">EXPLORE DEEPER</span>
+                  <div className="next-steps-chips">
+                    {followUps.map((question, qIdx) => (
                       <button
                         key={qIdx}
                         type="button"
-                        className="followup-chip"
-                        onClick={() => sendMessage(q)}
+                        className="next-step-chip"
+                        onClick={() => sendMessage(question)}
                       >
-                        <HelpCircle size={13} className="gold-text flex-shrink-0" />
-                        <span>{q}</span>
+                        <HelpCircle size={12} className="gold-text flex-shrink-0" />
+                        <span>{question}</span>
                       </button>
                     ))}
                   </div>
@@ -472,35 +543,72 @@ export const IntelligenceDrawer = () => {
           )}
         </div>
 
-        {/* Input Bar */}
-        <form className="intel-input-bar" onSubmit={handleSubmit}>
-          <textarea
-            ref={inputRef}
-            className="intel-textarea"
-            placeholder={
-              currentLanguage === 'hinglish'
-                ? 'Poocho kuch bhi (e.g. ye news kyun matter karti hai)...'
-                : currentLanguage === 'hi'
-                ? 'कोई भी प्रश्न पूछें (उदा. इसका क्या प्रभाव होगा)...'
-                : articleContext 
-                ? "Ask anything about this story..."
-                : "Ask about today's news or breaking developments..."
-            }
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={handleKeyDown}
-            rows={1}
-            disabled={isLoading}
-          />
-          <button
-            type="submit"
-            className="intel-send-btn"
-            disabled={!input.trim() || isLoading}
-            aria-label="Send query"
-          >
-            <Send size={16} />
-          </button>
-        </form>
+        {/* 4. MODERN MINIMAL FLOATING COMPOSER */}
+        <div className="intel-composer-wrapper">
+          {/* Article Context Floating Tag */}
+          {articleContext && (
+            <div className="intel-grounding-pill">
+              <div className="grounding-left">
+                <FileText size={12} className="gold-text flex-shrink-0" />
+                <span className="grounding-title" title={articleContext.title}>
+                  Grounded: {articleContext.title}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="grounding-dismiss-btn"
+                onClick={clearArticleContext}
+                title="Unlink article context"
+                aria-label="Unlink article context"
+              >
+                <X size={12} />
+              </button>
+            </div>
+          )}
+
+          {/* Message Composer Form */}
+          <form className="intel-floating-composer" onSubmit={handleSubmit}>
+            <textarea
+              ref={inputRef}
+              className="intel-composer-input"
+              placeholder={
+                currentLanguage === 'hinglish'
+                  ? 'Poocho kuch bhi (Enter to send)...'
+                  : currentLanguage === 'hi'
+                  ? 'कोई भी प्रश्न पूछें (Enter दबाएं)...'
+                  : articleContext 
+                  ? "Ask about this story (Enter to send)..."
+                  : "Ask anything about today's news..."
+              }
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              rows={1}
+            />
+
+            {isLoading || isStreaming ? (
+              <button
+                type="button"
+                className="intel-stop-btn"
+                onClick={stopGeneration}
+                title="Stop response generation"
+                aria-label="Stop generation"
+              >
+                <Square size={13} fill="currentColor" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                className="intel-submit-btn"
+                disabled={!input.trim()}
+                title="Send query (Enter)"
+                aria-label="Send query"
+              >
+                <Send size={15} />
+              </button>
+            )}
+          </form>
+        </div>
       </aside>
     </div>
   );

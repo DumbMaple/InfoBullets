@@ -45,18 +45,18 @@ export const MobileBottomNav = ({
         <span>For You</span>
       </button>
 
-      {/* 3. InfoBullets Intelligence AI (Center Floating Button) */}
+      {/* 3. InfoBot AI (Center Floating Button) */}
       <button
         type="button"
         className="mobile-nav-intel-btn"
         onClick={() => openIntelligence()}
-        title="Open InfoBullets Intelligence"
-        aria-label="Open InfoBullets Intelligence AI Companion"
+        title="Open InfoBot"
+        aria-label="Open InfoBot AI Companion"
       >
         <div className="mobile-intel-icon-ring">
           <Bot size={22} className="gold-text" />
         </div>
-        <span className="mobile-intel-label">AI</span>
+        <span className="mobile-intel-label">InfoBot</span>
       </button>
 
       {/* 4. Saved Stories */}

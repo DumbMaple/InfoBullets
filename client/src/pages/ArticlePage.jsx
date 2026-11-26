@@ -596,12 +596,12 @@ export const ArticlePage = () => {
 
           {/* RIGHT COLUMN: Supplementary Editorial Intelligence Rail */}
           <aside className="article-editorial-sidebar" aria-label="Key Facts and Editorial Intelligence">
-            {/* Panel 0: Interactive InfoBullets Intelligence Quick Assistant */}
+            {/* Panel 0: Interactive InfoBot Quick Assistant */}
             <div className="sidebar-intel-companion-card editorial-card">
               <div className="intel-companion-header">
                 <div className="intel-companion-badge">
                   <Sparkles size={15} className="gold-text" />
-                  <span>INFOBULLETS INTELLIGENCE</span>
+                  <span>INFOBOT</span>
                 </div>
                 <span className="intel-live-pill">AI RESEARCH</span>
               </div>
@@ -648,7 +648,7 @@ export const ArticlePage = () => {
                 onClick={() => openIntelligence(article)}
               >
                 <Bot size={16} />
-                <span>Ask Intelligence About This Story</span>
+                <span>Ask InfoBot About This Story</span>
               </button>
             </div>
 

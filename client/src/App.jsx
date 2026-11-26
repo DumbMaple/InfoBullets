@@ -420,7 +420,7 @@ const MainPortal = () => {
         onOpenSettings={handleOpenSettings}
       />
 
-      {/* InfoBullets Intelligence AI Companion Slide-over Drawer */}
+      {/* InfoBot AI Companion Slide-over Drawer */}
       <IntelligenceDrawer />
 
       {/* First-Login Personalized Onboarding Modal */}

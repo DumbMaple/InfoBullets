@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useRef } from 'react';
 import api from '../services/api';
 
 const IntelligenceContext = createContext(null);
@@ -8,6 +8,8 @@ export const IntelligenceProvider = ({ children }) => {
   const [articleContext, setArticleContext] = useState(null);
   const [messages, setMessages] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [thinkingStatus, setThinkingStatus] = useState(null);
   const [error, setError] = useState(null);
   const [followUps, setFollowUps] = useState([]);
 
@@ -16,6 +18,19 @@ export const IntelligenceProvider = ({ children }) => {
 
   // Language: 'auto' | 'en' | 'hi' | 'hinglish'
   const [currentLanguage, setCurrentLanguage] = useState('auto');
+
+  // Abort controller for stream cancellation
+  const abortControllerRef = useRef(null);
+
+  const stopGeneration = useCallback(() => {
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+      abortControllerRef.current = null;
+    }
+    setIsLoading(false);
+    setIsStreaming(false);
+    setThinkingStatus(null);
+  }, []);
 
   const openIntelligence = useCallback((initialArticle = null, starterPrompt = null, initialMode = null, initialLang = null) => {
     if (initialArticle) {
@@ -42,10 +57,11 @@ export const IntelligenceProvider = ({ children }) => {
   }, []);
 
   const clearHistory = useCallback(() => {
+    stopGeneration();
     setMessages([]);
     setError(null);
     setFollowUps([]);
-  }, []);
+  }, [stopGeneration]);
 
   const sendMessage = useCallback(async (
     text, 
@@ -53,14 +69,17 @@ export const IntelligenceProvider = ({ children }) => {
     overrideMode = undefined,
     overrideLanguage = undefined
   ) => {
-    if (!text || !text.trim()) return;
+    if (!text || !text.trim() || isLoading) return;
 
     const queryText = text.trim();
     const activeCtx = overrideArticleContext !== undefined ? overrideArticleContext : articleContext;
     const activeMode = overrideMode !== undefined ? overrideMode : currentMode;
     const activeLang = overrideLanguage !== undefined ? overrideLanguage : currentLanguage;
 
-    // Add user message to thread
+    // Abort any ongoing request before starting a new one
+    stopGeneration();
+
+    // Add user message to conversation
     const userMsg = {
       id: `user-${Date.now()}`,
       role: 'user',
@@ -72,46 +91,150 @@ export const IntelligenceProvider = ({ children }) => {
 
     setMessages((prev) => [...prev, userMsg]);
     setIsLoading(true);
+    setThinkingStatus('Thinking...');
     setError(null);
+    setFollowUps([]);
+
+    const assistantId = `ai-${Date.now()}`;
+    abortControllerRef.current = new AbortController();
 
     try {
-      // Build history for backend
+      // Build conversation history (limit to last 4 turns for low latency and zero prompt bloat)
       const historyPayload = messages.slice(-4).map(m => ({
         role: m.role,
         text: m.text
       }));
 
-      const res = await api.post('/intelligence/chat', {
-        message: queryText,
-        articleContext: activeCtx,
-        history: historyPayload,
-        mode: activeMode,
-        language: activeLang
+      const apiBase = import.meta.env.VITE_API_BASE_URL || '/api';
+      const token = localStorage.getItem('infobullets_token');
+
+      // Request streaming SSE endpoint
+      const response = await fetch(`${apiBase}/intelligence/chat`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'text/event-stream',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({
+          message: queryText,
+          articleContext: activeCtx,
+          history: historyPayload,
+          mode: activeMode,
+          language: activeLang,
+          stream: true
+        }),
+        signal: abortControllerRef.current.signal
       });
 
-      if (res.success && res.data) {
-        const assistantMsg = {
-          id: `ai-${Date.now()}`,
-          role: 'assistant',
-          text: res.data.answer,
-          mode: res.data.mode || activeMode,
-          language: res.data.language || activeLang,
-          citations: res.data.citations || [],
-          timestamp: new Date().toISOString()
-        };
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || `Request failed with status ${response.status}`);
+      }
 
-        setMessages((prev) => [...prev, assistantMsg]);
-        setFollowUps(res.data.suggestedFollowUps || []);
+      const contentType = response.headers.get('content-type') || '';
+
+      // If Server returned Server-Sent Events stream:
+      if (contentType.includes('text/event-stream')) {
+        setIsStreaming(true);
+        let accumulatedText = '';
+
+        // Add initial empty assistant bubble
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: assistantId,
+            role: 'assistant',
+            text: '',
+            mode: activeMode,
+            language: activeLang,
+            citations: [],
+            timestamp: new Date().toISOString()
+          }
+        ]);
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        let buffer = '';
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() || '';
+
+          let currentEvent = 'message';
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed) continue;
+
+            if (trimmed.startsWith('event:')) {
+              currentEvent = trimmed.slice(6).trim();
+            } else if (trimmed.startsWith('data:')) {
+              const dataStr = trimmed.slice(5).trim();
+              try {
+                const payload = JSON.parse(dataStr);
+                if (currentEvent === 'status' && payload.status) {
+                  setThinkingStatus(payload.status);
+                } else if (currentEvent === 'token' && payload.chunk) {
+                  setThinkingStatus(null);
+                  accumulatedText += payload.chunk;
+                  setMessages((prev) => 
+                    prev.map((msg) => msg.id === assistantId ? { ...msg, text: accumulatedText } : msg)
+                  );
+                } else if (currentEvent === 'done') {
+                  if (payload.citations) {
+                    setMessages((prev) => 
+                      prev.map((msg) => msg.id === assistantId ? { ...msg, citations: payload.citations } : msg)
+                    );
+                  }
+                  if (payload.suggestedFollowUps) {
+                    setFollowUps(payload.suggestedFollowUps);
+                  }
+                } else if (currentEvent === 'error') {
+                  throw new Error(payload.message || 'Stream processing error');
+                }
+              } catch (parseErr) {
+                // Ignore parse errors on raw tokens
+              }
+            }
+          }
+        }
       } else {
-        throw new Error(res.message || 'Unable to generate intelligence analysis.');
+        // Fallback for non-streaming JSON response
+        const res = await response.json();
+        if (res.success && res.data) {
+          const assistantMsg = {
+            id: assistantId,
+            role: 'assistant',
+            text: res.data.answer,
+            mode: res.data.mode || activeMode,
+            language: res.data.language || activeLang,
+            citations: res.data.citations || [],
+            timestamp: new Date().toISOString()
+          };
+          setMessages((prev) => [...prev, assistantMsg]);
+          setFollowUps(res.data.suggestedFollowUps || []);
+        } else {
+          throw new Error(res.message || 'Unable to generate response.');
+        }
       }
     } catch (err) {
-      console.error('Intelligence AI query failed:', err);
-      setError(err.message || 'Intelligence service connection temporarily unavailable.');
+      if (err.name === 'AbortError') {
+        console.log('Intelligence request aborted by user');
+      } else {
+        console.error('Intelligence AI query failed:', err);
+        setError(err.message || 'Intelligence service connection temporarily unavailable.');
+      }
     } finally {
       setIsLoading(false);
+      setIsStreaming(false);
+      setThinkingStatus(null);
+      abortControllerRef.current = null;
     }
-  }, [articleContext, messages, currentMode, currentLanguage]);
+  }, [articleContext, messages, currentMode, currentLanguage, isLoading, stopGeneration]);
 
   return (
     <IntelligenceContext.Provider
@@ -120,6 +243,8 @@ export const IntelligenceProvider = ({ children }) => {
         articleContext,
         messages,
         isLoading,
+        isStreaming,
+        thinkingStatus,
         error,
         followUps,
         currentMode,
@@ -130,7 +255,8 @@ export const IntelligenceProvider = ({ children }) => {
         closeIntelligence,
         clearArticleContext,
         clearHistory,
-        sendMessage
+        sendMessage,
+        stopGeneration
       }}
     >
       {children}

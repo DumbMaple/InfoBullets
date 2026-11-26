@@ -29,17 +29,17 @@ class GeminiService {
     if (raw && !raw.includes('your_') && !raw.includes('placeholder')) {
       return raw;
     }
-    return 'gemini-3.5-flash';
+    return 'gemini-3.5-flash-lite';
   }
 
   get supportedModels() {
     return [
       this.configuredModel,
-      'gemini-3.5-flash',
       'gemini-3.5-flash-lite',
+      'gemini-3.5-flash',
       'gemini-3.1-flash-lite',
-      'gemini-3.6-flash',
-      'gemini-3.7-flash'
+      'gemini-3.7-flash',
+      'gemini-3.6-flash'
     ].filter((v, i, a) => a.indexOf(v) === i);
   }
 
@@ -257,6 +257,55 @@ class GeminiService {
 
     console.error('[GeminiService] All candidate models failed:', lastError?.message);
     throw lastError || new Error('All Gemini candidate models failed to generate response.');
+  }
+
+  /**
+   * Streaming text generation method using Google GenAI SDK
+   * Yields text chunks as they arrive for instantaneous response rendering
+   */
+  async *generateContentStream(prompt, options = {}) {
+    if (!this.isConfigured()) {
+      throw new Error('Gemini API is not configured.');
+    }
+
+    const rateStatus = this.checkRateLimit();
+    if (!rateStatus.allowed) {
+      throw new Error(rateStatus.reason);
+    }
+
+    const preferredModel = options.model || this.configuredModel;
+    const candidateModels = [
+      preferredModel,
+      ...this.supportedModels.filter(m => m !== preferredModel)
+    ];
+
+    if (!this.client) {
+      this.client = new GoogleGenAI({ apiKey: this.apiKey });
+    }
+
+    let lastError = null;
+    for (const model of candidateModels) {
+      try {
+        this.recordUsage();
+        const responseStream = await this.client.models.generateContentStream({
+          model,
+          contents: prompt
+        });
+
+        for await (const chunk of responseStream) {
+          if (chunk.text) {
+            yield chunk.text;
+          }
+        }
+        return;
+      } catch (err) {
+        lastError = err;
+        console.warn(`[GeminiService] Stream failed on ${model}:`, err.message?.substring(0, 100));
+      }
+    }
+
+    console.error('[GeminiService] All candidate models failed during streaming:', lastError?.message);
+    throw lastError || new Error('All candidate models failed during streaming.');
   }
 }
 

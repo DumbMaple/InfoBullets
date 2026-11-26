@@ -32,6 +32,7 @@ export const Navbar = ({
   const { searchQuery, setSearchQuery, savedArticles } = useNews();
   const { openIntelligence } = useIntelligence();
   const [localQuery, setLocalQuery] = useState(searchQuery);
+  const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
 
   // Sync local query if search query is reset globally
   useEffect(() => {
@@ -158,23 +159,35 @@ export const Navbar = ({
           </form>
         </div>
 
-        {/* Top-Right: Saved Stories and Reader Quick Controls */}
+        {/* Top-Right: Saved Stories, Mobile Search Trigger and Reader Quick Controls */}
         <div className="nav-actions">
-          {/* InfoBullets Intelligence Quick Launcher */}
+          {/* Mobile-Only Search Trigger Button */}
+          <button
+            type="button"
+            className="mobile-search-toggle-btn"
+            id="mobile-search-trigger"
+            onClick={() => setIsMobileSearchOpen(!isMobileSearchOpen)}
+            aria-label={isMobileSearchOpen ? "Close search bar" : "Open search bar"}
+            title="Search news"
+          >
+            {isMobileSearchOpen ? <X size={17} /> : <Search size={17} />}
+          </button>
+
+          {/* InfoBot Quick Launcher (Desktop/Tablet) */}
           <button
             type="button"
             id="nav-intelligence-header-btn"
             className="nav-intelligence-pill-btn"
             onClick={() => openIntelligence()}
-            title="Open InfoBullets Intelligence AI Companion"
-            aria-label="Open InfoBullets Intelligence AI Companion"
+            title="Open InfoBot AI Companion"
+            aria-label="Open InfoBot AI Companion"
           >
             <Sparkles size={15} className="gold-text" />
-            <span className="intel-btn-text">Intelligence</span>
+            <span className="intel-btn-text">InfoBot</span>
             <span className="intel-header-badge">AI</span>
           </button>
 
-          {/* Saved Articles Shortcut */}
+          {/* Saved Articles Shortcut (Desktop/Tablet) */}
           <button
             id="nav-saved-btn"
             className={`nav-icon-btn ${currentView === 'saved' ? 'active' : ''}`}
@@ -219,6 +232,42 @@ export const Navbar = ({
           )}
         </div>
       </div>
+
+      {/* Mobile Collapsible Search Tray */}
+      {isMobileSearchOpen && (
+        <div className="mobile-search-tray" id="mobile-search-tray">
+          <form 
+            className="mobile-search-form" 
+            onSubmit={(e) => {
+              handleSearchSubmit(e);
+              setIsMobileSearchOpen(false);
+            }} 
+            role="search"
+          >
+            <Search className="search-icon" size={16} aria-hidden="true" />
+            <input
+              id="mobile-search-input"
+              type="text"
+              placeholder="Search news, topics, stories..."
+              value={localQuery}
+              onChange={(e) => setLocalQuery(e.target.value)}
+              className="mobile-search-input"
+              autoFocus
+            />
+            {localQuery && (
+              <button
+                type="button"
+                onClick={handleClearSearch}
+                className="search-clear-btn"
+                title="Clear Search"
+                aria-label="Clear search"
+              >
+                <X size={15} />
+              </button>
+            )}
+          </form>
+        </div>
+      )}
 
       {/* Editorial Navigation Tabs Bar */}
       <nav className="navbar-editorial-tabs-bar" aria-label="Editorial Sections Navigation">
@@ -275,7 +324,7 @@ export const Navbar = ({
             onClick={() => openIntelligence()}
           >
             <Bot size={14} className="gold-text" />
-            <span>Intelligence</span>
+            <span>InfoBot</span>
           </button>
 
           <button
