@@ -188,7 +188,7 @@ ${cleanCtx.content}
     const languageInstructions = getLanguageInstructions(langKey);
 
     // Optimized, high-performance companion prompt
-    const prompt = `You are "InfoBullets Intelligence" — a sharp, approachable, multilingual research companion for InfoBullets.
+    const prompt = `You are "InfoBot" — a sharp, approachable, multilingual research companion for InfoBullets.
 
 ${modeInstructions}
 
@@ -199,6 +199,7 @@ EDITORIAL RULES:
 2. Clutter-Free: Get straight to the answer without generic boilerplate greetings ("Hello! As an AI...").
 3. Distinguish Fact from Opinion: Clearly differentiate verified facts from political rhetoric or allegations.
 4. Formatting: Use clean markdown paragraphs and concise bullet points where helpful. Make reading effortless.
+5. Completeness: Always answer the user's question completely. Complete all your sentences, thoughts, and bullet lists cleanly before concluding. Never stop or trail off mid-sentence.
 
 ${articleSection}
 ${historyFormatted}User Query: "${cleanMessage}"
@@ -222,28 +223,71 @@ At the very end of your response, output exactly:
       // Emit initial thinking status
       res.write(`event: status\ndata: ${JSON.stringify({ status: 'Thinking...' })}\n\n`);
 
-      let accumulated = '';
-      let followUpBuffer = '';
+      // Comprehensive regex matching follow-up marker and any preceding dividing rule (---, ***)
+      const MARKER_PATTERN = /(?:[\r\n]+[-*_]{3,})?[\r\n]*(?:---+\s*FOLLOW[-_ ]?UPS?\s*---+|###?\s*(?:Suggested\s*)?Follow[-_ ]?ups?(?:\s*Questions)?:?|Follow[-_ ]?up\s*Questions?:?)\n*/i;
+      let buffer = '';
       let isInsideFollowUps = false;
+      let followUpBuffer = '';
+      let lastFinishReason = 'STOP';
 
       try {
-        for await (const chunk of geminiService.generateContentStream(prompt)) {
-          accumulated += chunk;
+        for await (const chunkObj of geminiService.generateContentStream(prompt, { maxOutputTokens: 4096 })) {
+          const chunkText = typeof chunkObj === 'string' ? chunkObj : (chunkObj.text || '');
+          if (chunkObj?.finishReason) {
+            lastFinishReason = chunkObj.finishReason;
+          }
+          if (!chunkText) continue;
 
-          // Check if we hit the follow-up marker
-          if (!isInsideFollowUps) {
-            const markerIndex = accumulated.indexOf('---FOLLOW_UPS---');
-            if (markerIndex !== -1) {
-              isInsideFollowUps = true;
-              // Extract any text before the marker that hasn't been emitted
-              const beforeMarker = accumulated.substring(0, markerIndex);
-              followUpBuffer = accumulated.substring(markerIndex + '---FOLLOW_UPS---'.length);
-              continue;
+          if (isInsideFollowUps) {
+            followUpBuffer += chunkText;
+            continue;
+          }
+
+          buffer += chunkText;
+
+          // Check if the follow-up marker has appeared in buffer
+          const match = buffer.match(MARKER_PATTERN);
+          if (match) {
+            const markerIndex = match.index;
+            const answerRemaining = buffer.slice(0, markerIndex).replace(/[\r\n]+[-*_]{3,}\s*$/, '');
+            if (answerRemaining.length > 0) {
+              res.write(`event: token\ndata: ${JSON.stringify({ chunk: answerRemaining })}\n\n`);
             }
-            // Stream token to client
-            res.write(`event: token\ndata: ${JSON.stringify({ chunk })}\n\n`);
+            isInsideFollowUps = true;
+            followUpBuffer = buffer.slice(markerIndex + match[0].length);
+            buffer = '';
+            continue;
+          }
+
+          // Check for trailing marker prefix candidate (e.g. \n---) to prevent leaking into client
+          const trailingDashIndex = buffer.search(/\n*---+[A-Za-z_-]*$/);
+          if (trailingDashIndex !== -1 && (buffer.length - trailingDashIndex) < 30) {
+            const safeText = buffer.slice(0, trailingDashIndex);
+            if (safeText.length > 0) {
+              res.write(`event: token\ndata: ${JSON.stringify({ chunk: safeText })}\n\n`);
+            }
+            buffer = buffer.slice(trailingDashIndex);
           } else {
-            followUpBuffer += chunk;
+            res.write(`event: token\ndata: ${JSON.stringify({ chunk: buffer })}\n\n`);
+            buffer = '';
+          }
+        }
+
+        // When stream finishes, emit any remaining buffer text (stripping accidental trailing section divider)
+        if (!isInsideFollowUps) {
+          const match = buffer.match(MARKER_PATTERN);
+          if (match) {
+            const markerIndex = match.index;
+            const answerRemaining = buffer.slice(0, markerIndex).replace(/[\r\n]+[-*_]{3,}\s*$/, '');
+            if (answerRemaining.length > 0) {
+              res.write(`event: token\ndata: ${JSON.stringify({ chunk: answerRemaining })}\n\n`);
+            }
+            followUpBuffer = buffer.slice(markerIndex + match[0].length);
+          } else if (buffer.length > 0) {
+            const cleanEnding = buffer.replace(/[\r\n]+[-*_]{3,}\s*$/, '');
+            if (cleanEnding.length > 0) {
+              res.write(`event: token\ndata: ${JSON.stringify({ chunk: cleanEnding })}\n\n`);
+            }
           }
         }
 
@@ -275,12 +319,14 @@ At the very end of your response, output exactly:
           ? [{ name: cleanCtx.sourceName, url: cleanCtx.url, title: cleanCtx.title }] 
           : [];
 
-        // Final completion event
+        // Final completion event with finishReason and truncation detection
         res.write(`event: done\ndata: ${JSON.stringify({
           citations,
           suggestedFollowUps: followUps.slice(0, 3),
           mode: modeKey,
-          language: langKey
+          language: langKey,
+          finishReason: lastFinishReason,
+          isTruncated: lastFinishReason === 'MAX_TOKENS'
         })}\n\n`);
         res.end();
         return;
@@ -295,18 +341,17 @@ At the very end of your response, output exactly:
     // -------------------------------------------------------------
     // TRADITIONAL JSON FALLBACK PATH
     // -------------------------------------------------------------
-    const rawResponse = await geminiService.generateContent(prompt);
+    const result = await geminiService.generateContent(prompt, { maxOutputTokens: 4096 });
+    const rawResponse = typeof result === 'string' ? result : (result.text || '');
+    const finishReason = typeof result === 'object' ? (result.finishReason || 'STOP') : 'STOP';
 
     let answer = rawResponse;
     const followUps = [];
 
-    const followUpMarker = answer.indexOf('---FOLLOW_UPS---') !== -1 
-      ? answer.indexOf('---FOLLOW_UPS---') 
-      : answer.indexOf('FOLLOW_UPS:');
-
-    if (followUpMarker !== -1) {
-      const followUpText = answer.substring(followUpMarker).replace(/^---FOLLOW_UPS---|FOLLOW_UPS:/, '').trim();
-      answer = answer.substring(0, followUpMarker).trim();
+    const jsonMarkerMatch = answer.match(/(?:[\r\n]+[-*_]{3,})?[\r\n]*(?:---+\s*FOLLOW[-_ ]?UPS?\s*---+|###?\s*(?:Suggested\s*)?Follow[-_ ]?ups?(?:\s*Questions)?:?|Follow[-_ ]?up\s*Questions?:?)\n*/i);
+    if (jsonMarkerMatch) {
+      const followUpText = answer.substring(jsonMarkerMatch.index + jsonMarkerMatch[0].length).trim();
+      answer = answer.substring(0, jsonMarkerMatch.index).replace(/[\r\n]+[-*_]{3,}\s*$/, '').trim();
 
       const lines = followUpText.split('\n');
       lines.forEach(l => {
@@ -338,7 +383,9 @@ At the very end of your response, output exactly:
         language: langKey,
         citations: cleanCtx ? [{ name: cleanCtx.sourceName, url: cleanCtx.url, title: cleanCtx.title }] : [],
         suggestedFollowUps: followUps.slice(0, 3),
-        articleContextApplied: Boolean(cleanCtx)
+        articleContextApplied: Boolean(cleanCtx),
+        finishReason,
+        isTruncated: finishReason === 'MAX_TOKENS'
       }
     });
   } catch (error) {

@@ -229,6 +229,9 @@ class GeminiService {
       this.client = new GoogleGenAI({ apiKey: this.apiKey });
     }
 
+    const maxOutputTokens = options.maxOutputTokens || 4096;
+    const temperature = options.temperature ?? 0.7;
+
     let lastError = null;
     for (const model of candidateModels) {
       try {
@@ -237,7 +240,11 @@ class GeminiService {
         // Timeout after 45s per model to allow full completion without premature aborts
         const generatePromise = this.client.models.generateContent({
           model,
-          contents: prompt
+          contents: prompt,
+          config: {
+            maxOutputTokens,
+            temperature
+          }
         });
 
         const timeoutPromise = new Promise((_, reject) =>
@@ -247,7 +254,11 @@ class GeminiService {
         const response = await Promise.race([generatePromise, timeoutPromise]);
 
         if (response && response.text) {
-          return response.text;
+          const finishReason = response.candidates?.[0]?.finishReason || 'STOP';
+          return {
+            text: response.text,
+            finishReason
+          };
         }
       } catch (err) {
         lastError = err;
@@ -261,7 +272,8 @@ class GeminiService {
 
   /**
    * Streaming text generation method using Google GenAI SDK
-   * Yields text chunks as they arrive for instantaneous response rendering
+   * Yields text chunks as they arrive for instantaneous response rendering,
+   * tracking finishReason to distinguish normal completion from token-limit truncation.
    */
   async *generateContentStream(prompt, options = {}) {
     if (!this.isConfigured()) {
@@ -283,19 +295,29 @@ class GeminiService {
       this.client = new GoogleGenAI({ apiKey: this.apiKey });
     }
 
+    const maxOutputTokens = options.maxOutputTokens || 4096;
+    const temperature = options.temperature ?? 0.7;
+
     let lastError = null;
     for (const model of candidateModels) {
       try {
         this.recordUsage();
         const responseStream = await this.client.models.generateContentStream({
           model,
-          contents: prompt
+          contents: prompt,
+          config: {
+            maxOutputTokens,
+            temperature
+          }
         });
 
         for await (const chunk of responseStream) {
-          if (chunk.text) {
-            yield chunk.text;
-          }
+          const chunkText = chunk.text || '';
+          const finishReason = chunk.candidates?.[0]?.finishReason || null;
+          yield {
+            text: chunkText,
+            finishReason
+          };
         }
         return;
       } catch (err) {

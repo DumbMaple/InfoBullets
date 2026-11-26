@@ -18,7 +18,9 @@ import {
   Baby,
   Globe2,
   ChevronDown,
-  RotateCcw
+  RotateCcw,
+  AlertCircle,
+  Info
 } from 'lucide-react';
 import { useIntelligence } from '../../context/IntelligenceContext';
 
@@ -160,6 +162,7 @@ export const IntelligenceDrawer = () => {
     clearArticleContext,
     clearHistory,
     sendMessage,
+    retryLastMessage,
     stopGeneration
   } = useIntelligence();
 
@@ -472,6 +475,42 @@ export const IntelligenceDrawer = () => {
 
                       {/* Editorial Markdown Body */}
                       <FormattedMessage text={msg.text} />
+
+                      {/* Interrupted generation indicator with retry button */}
+                      {msg.interrupted && (
+                        <div className="intel-interrupted-banner">
+                          <AlertCircle size={14} className="interrupted-icon" />
+                          <div className="interrupted-text-group">
+                            <span className="interrupted-lead">Response was interrupted before completion.</span>
+                          </div>
+                          <button
+                            type="button"
+                            className="intel-retry-action-btn"
+                            onClick={retryLastMessage}
+                            title="Retry response"
+                          >
+                            <RotateCcw size={12} />
+                            <span>Retry</span>
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Truncated (Token Limit) Notice */}
+                      {msg.isTruncated && (
+                        <div className="intel-truncated-banner">
+                          <Info size={14} className="gold-text" />
+                          <span>Response reached maximum output length.</span>
+                          <button
+                            type="button"
+                            className="intel-continue-action-btn"
+                            onClick={() => sendMessage("Please continue your response from where you left off.")}
+                            title="Ask InfoBot to continue"
+                          >
+                            <span>Continue</span>
+                            <ArrowUpRight size={12} />
+                          </button>
+                        </div>
+                      )}
 
                       {/* Clean Citation Footnote */}
                       {Array.isArray(msg.citations) && msg.citations.length > 0 && (

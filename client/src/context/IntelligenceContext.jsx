@@ -69,7 +69,7 @@ export const IntelligenceProvider = ({ children }) => {
     overrideMode = undefined,
     overrideLanguage = undefined
   ) => {
-    if (!text || !text.trim() || isLoading) return;
+    if (!text || !text.trim() || isLoading || isStreaming) return;
 
     const queryText = text.trim();
     const activeCtx = overrideArticleContext !== undefined ? overrideArticleContext : articleContext;
@@ -138,6 +138,7 @@ export const IntelligenceProvider = ({ children }) => {
       if (contentType.includes('text/event-stream')) {
         setIsStreaming(true);
         let accumulatedText = '';
+        let completedNormally = false;
 
         // Add initial empty assistant bubble
         setMessages((prev) => [
@@ -149,6 +150,8 @@ export const IntelligenceProvider = ({ children }) => {
             mode: activeMode,
             language: activeLang,
             citations: [],
+            isTruncated: false,
+            interrupted: false,
             timestamp: new Date().toISOString()
           }
         ]);
@@ -185,11 +188,17 @@ export const IntelligenceProvider = ({ children }) => {
                     prev.map((msg) => msg.id === assistantId ? { ...msg, text: accumulatedText } : msg)
                   );
                 } else if (currentEvent === 'done') {
-                  if (payload.citations) {
-                    setMessages((prev) => 
-                      prev.map((msg) => msg.id === assistantId ? { ...msg, citations: payload.citations } : msg)
-                    );
-                  }
+                  completedNormally = true;
+                  setMessages((prev) => 
+                    prev.map((msg) => msg.id === assistantId ? { 
+                      ...msg, 
+                      text: accumulatedText,
+                      citations: payload.citations || [],
+                      isTruncated: Boolean(payload.isTruncated),
+                      finishReason: payload.finishReason || 'STOP',
+                      interrupted: false
+                    } : msg)
+                  );
                   if (payload.suggestedFollowUps) {
                     setFollowUps(payload.suggestedFollowUps);
                   }
@@ -202,6 +211,18 @@ export const IntelligenceProvider = ({ children }) => {
             }
           }
         }
+
+        // If stream ended without an event: done and was not user-aborted:
+        if (!completedNormally && !abortControllerRef.current?.signal.aborted) {
+          console.warn('[IntelligenceContext] Stream disconnected before completion signal received.');
+          setMessages((prev) =>
+            prev.map((msg) =>
+              msg.id === assistantId
+                ? { ...msg, text: accumulatedText, interrupted: true }
+                : msg
+            )
+          );
+        }
       } else {
         // Fallback for non-streaming JSON response
         const res = await response.json();
@@ -213,6 +234,9 @@ export const IntelligenceProvider = ({ children }) => {
             mode: res.data.mode || activeMode,
             language: res.data.language || activeLang,
             citations: res.data.citations || [],
+            isTruncated: Boolean(res.data.isTruncated),
+            finishReason: res.data.finishReason || 'STOP',
+            interrupted: false,
             timestamp: new Date().toISOString()
           };
           setMessages((prev) => [...prev, assistantMsg]);
@@ -227,6 +251,14 @@ export const IntelligenceProvider = ({ children }) => {
       } else {
         console.error('Intelligence AI query failed:', err);
         setError(err.message || 'Intelligence service connection temporarily unavailable.');
+        // Mark message as interrupted if text was partially received
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id === assistantId && msg.text
+              ? { ...msg, interrupted: true }
+              : msg
+          )
+        );
       }
     } finally {
       setIsLoading(false);
@@ -234,7 +266,15 @@ export const IntelligenceProvider = ({ children }) => {
       setThinkingStatus(null);
       abortControllerRef.current = null;
     }
-  }, [articleContext, messages, currentMode, currentLanguage, isLoading, stopGeneration]);
+  }, [articleContext, messages, currentMode, currentLanguage, isLoading, isStreaming, stopGeneration]);
+
+  const retryLastMessage = useCallback(() => {
+    // Find last user query and re-execute
+    const lastUserMsg = [...messages].reverse().find(m => m.role === 'user');
+    if (lastUserMsg && lastUserMsg.text) {
+      sendMessage(lastUserMsg.text);
+    }
+  }, [messages, sendMessage]);
 
   return (
     <IntelligenceContext.Provider
@@ -256,6 +296,7 @@ export const IntelligenceProvider = ({ children }) => {
         clearArticleContext,
         clearHistory,
         sendMessage,
+        retryLastMessage,
         stopGeneration
       }}
     >
